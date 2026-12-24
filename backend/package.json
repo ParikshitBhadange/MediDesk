@@ -13,7 +13,8 @@
     "prisma:studio": "prisma studio",
     "seed": "node prisma/seed.js",
     "test": "jest --runInBand",
-    "test:coverage": "jest --runInBand --coverage"
+    "test:coverage": "jest --runInBand --coverage",
+    "seed:load": "node prisma/seed-load.js"
   },
   "dependencies": {
     "@prisma/client": "^6.7.0",

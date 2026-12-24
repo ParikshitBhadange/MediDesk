@@ -181,6 +181,106 @@ describe("Fees", () => {
   });
 });
 
+describe("Queue workflow (send-to-doctor FIFO)", () => {
+  // Shared across this block: one doctor, and a receptionist to register
+  // patients against them.
+  let doctorToken;
+  let doctorId;
+  let receptionistToken;
+
+  beforeAll(async () => {
+    const doctor = await registerUser("DOCTOR");
+    doctorToken = doctor.token;
+    doctorId = doctor.id;
+    const receptionist = await registerUser("RECEPTIONIST");
+    receptionistToken = receptionist.token;
+  });
+
+  async function registerPatientForDoctor(name) {
+    const res = await request(app)
+      .post("/api/patients")
+      .set("Authorization", `Bearer ${receptionistToken}`)
+      .send({ name, contact: `555-${Math.floor(Math.random() * 900000 + 100000)}`, doctorId });
+    return res.body.data;
+  }
+
+  test("unauthenticated request to PATCH /api/patients/:id/queue is rejected", async () => {
+    const res = await request(app).patch("/api/patients/some-id/queue").send({ queued: true });
+    expect(res.status).toBe(401);
+  });
+
+  test("rejects a non-boolean 'queued' value (Zod validation)", async () => {
+    const patient = await registerPatientForDoctor("Validation Test Patient");
+    const res = await request(app)
+      .patch(`/api/patients/${patient.id}/queue`)
+      .set("Authorization", `Bearer ${receptionistToken}`)
+      .send({ queued: "yes" }); // should be boolean, not string
+    expect(res.status).toBe(400);
+  });
+
+  test("returns 404 when queuing a patient id that doesn't exist", async () => {
+    const res = await request(app)
+      .patch("/api/patients/does-not-exist/queue")
+      .set("Authorization", `Bearer ${receptionistToken}`)
+      .send({ queued: true });
+    expect(res.status).toBe(404);
+  });
+
+  test("RECEPTIONIST sending a patient to the doctor stamps queuedAt and surfaces them in the doctor's queue", async () => {
+    const patient = await registerPatientForDoctor("Queue Test Patient");
+
+    const queueRes = await request(app)
+      .patch(`/api/patients/${patient.id}/queue`)
+      .set("Authorization", `Bearer ${receptionistToken}`)
+      .send({ queued: true });
+    expect(queueRes.status).toBe(200);
+    expect(queueRes.body.data.queuedAt).not.toBeNull();
+
+    const doctorQueueRes = await request(app)
+      .get("/api/doctor/queue")
+      .set("Authorization", `Bearer ${doctorToken}`);
+    expect(doctorQueueRes.status).toBe(200);
+    const ids = doctorQueueRes.body.data.map((p) => p.id);
+    expect(ids).toContain(patient.id);
+  });
+
+  test("a DOCTOR cannot dequeue a patient who isn't assigned to them", async () => {
+    const patient = await registerPatientForDoctor("Someone Else's Patient");
+    await request(app)
+      .patch(`/api/patients/${patient.id}/queue`)
+      .set("Authorization", `Bearer ${receptionistToken}`)
+      .send({ queued: true });
+
+    const { token: otherDoctorToken } = await registerUser("DOCTOR");
+    const res = await request(app)
+      .patch(`/api/patients/${patient.id}/queue`)
+      .set("Authorization", `Bearer ${otherDoctorToken}`)
+      .send({ queued: false });
+    expect(res.status).toBe(403);
+  });
+
+  test("the assigned DOCTOR can dequeue their own patient, removing them from the queue", async () => {
+    const patient = await registerPatientForDoctor("Advance Test Patient");
+    await request(app)
+      .patch(`/api/patients/${patient.id}/queue`)
+      .set("Authorization", `Bearer ${receptionistToken}`)
+      .send({ queued: true });
+
+    const dequeueRes = await request(app)
+      .patch(`/api/patients/${patient.id}/queue`)
+      .set("Authorization", `Bearer ${doctorToken}`)
+      .send({ queued: false });
+    expect(dequeueRes.status).toBe(200);
+    expect(dequeueRes.body.data.queuedAt).toBeNull();
+
+    const doctorQueueRes = await request(app)
+      .get("/api/doctor/queue")
+      .set("Authorization", `Bearer ${doctorToken}`);
+    const ids = doctorQueueRes.body.data.map((p) => p.id);
+    expect(ids).not.toContain(patient.id);
+  });
+});
+
 // This block MUST stay last in the file — see the note at the top.
 describe("Rate limiting", () => {
   test("auth rate limiter blocks after repeated bad login attempts", async () => {

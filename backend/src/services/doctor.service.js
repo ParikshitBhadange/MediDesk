@@ -115,10 +115,10 @@ async function searchMyPatients(doctorId, query, role) {
   if (q) {
     where.AND = [
       {
-        OR: [
-          { name: { contains: q, mode: "insensitive" } },
+       OR: [
+          { name: { contains: q } },
           ...(digits.length >= 3 ? [{ contact: { contains: digits } }] : []),
-          { consultations: { some: { ...consultationFilter, disease: { contains: q, mode: "insensitive" } } } },
+          { consultations: { some: { ...consultationFilter, disease: { contains: q } } } },
         ],
       },
     ];

@@ -3,10 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
-
 }
 
 enum Role {
@@ -35,31 +33,31 @@ enum MeetingStatus {
 }
 
 model User {
-  id            String   @id @default(cuid())
-  name          String
-  email         String   @unique
-  password      String
-  phone         String?
-  specialty     String?
-  role          Role     @default(RECEPTIONIST)
+  id        String  @id @default(cuid())
+  name      String
+  email     String  @unique
+  password  String
+  phone     String?
+  specialty String?
+  role      Role    @default(RECEPTIONIST)
 
-  otpHash       String?
-  otpExpiresAt  DateTime?
-  otpAttempts   Int       @default(0)
+  otpHash      String?
+  otpExpiresAt DateTime?
+  otpAttempts  Int       @default(0)
 
   resetTokenHash      String?   @unique
   resetTokenExpiresAt DateTime?
 
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  patientsCreated   Patient[]      @relation("PatientCreatedBy")
-  patientsAssigned  Patient[]      @relation("PatientAssignedDoctor")
-  consultations     Consultation[] @relation("ConsultationDoctor")
-  meetings          Meeting[]      @relation("MeetingDoctor")
-  prescriptions     Prescription[] @relation("PrescriptionDoctor")
-  feesCollected     Fee[]          @relation("FeeCollectedBy")
-  auditLogs         AuditLog[]
+  patientsCreated  Patient[]      @relation("PatientCreatedBy")
+  patientsAssigned Patient[]      @relation("PatientAssignedDoctor")
+  consultations    Consultation[] @relation("ConsultationDoctor")
+  meetings         Meeting[]      @relation("MeetingDoctor")
+  prescriptions    Prescription[] @relation("PrescriptionDoctor")
+  feesCollected    Fee[]          @relation("FeeCollectedBy")
+  auditLogs        AuditLog[]
 
   @@map("users")
 }
@@ -68,7 +66,7 @@ model Patient {
   id             String         @id @default(cuid())
   name           String
   contact        String?
-  description    String?
+  description    String?        @db.Text
   conditionLevel ConditionLevel @default(LOW)
   createdById    String?
   createdBy      User?          @relation("PatientCreatedBy", fields: [createdById], references: [id])
@@ -77,22 +75,18 @@ model Patient {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  // Set the moment a receptionist ticks "sent to doctor" for this patient,
-  // cleared (null) when unticked. This — not createdAt — drives the doctor's
-  // queue order, so patients line up First In First Out based on when they
-  // were actually sent in, not when they were registered.
-  queuedAt       DateTime?
+  // Set when reception sends the patient to the doctor; drives FIFO queue order
+  queuedAt DateTime?
 
   consultations Consultation[]
   meetings      Meeting[]
   prescriptions Prescription[]
   fees          Fee[]
 
-  @@map("patients")
-
   @@index([contact])
   @@index([doctorId, createdAt])
   @@index([doctorId, queuedAt])
+  @@map("patients")
 }
 
 model Consultation {
@@ -101,12 +95,12 @@ model Consultation {
   patient            Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
   doctorId           String?
   doctor             User?    @relation("ConsultationDoctor", fields: [doctorId], references: [id])
-  cause              String?
-  condition          String?
-  disease            String?
-  symptoms           String?
-  patientDescription String?
-  additionalNote     String?
+  cause              String?  @db.Text
+  condition          String?  @db.Text
+  disease            String?  @db.Text
+  symptoms           String?  @db.Text
+  patientDescription String?  @db.Text
+  additionalNote     String?  @db.Text
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -121,7 +115,7 @@ model Meeting {
   title          String        @default("Follow-up")
   scheduledAt    DateTime
   status         MeetingStatus @default(PENDING)
-  notes          String?
+  notes          String?       @db.Text
   patientId      String
   patient        Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
   doctorId       String?
@@ -134,15 +128,15 @@ model Meeting {
 }
 
 model Prescription {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
   consultationId String
   consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
   patientId      String
-  patient        Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient        Patient      @relation(fields: [patientId], references: [id], onDelete: Cascade)
   doctorId       String?
-  doctor         User?    @relation("PrescriptionDoctor", fields: [doctorId], references: [id])
-  notes          String?
-  createdAt      DateTime @default(now())
+  doctor         User?        @relation("PrescriptionDoctor", fields: [doctorId], references: [id])
+  notes          String?      @db.Text
+  createdAt      DateTime     @default(now())
 
   items PrescriptionItem[]
 
@@ -158,7 +152,7 @@ model PrescriptionItem {
   dosage         String?
   frequency      String?
   duration       String?
-  instructions   String?
+  instructions   String?      @db.Text
   createdAt      DateTime     @default(now())
 
   @@map("prescription_items")
@@ -170,7 +164,7 @@ model Fee {
   patient       Patient       @relation(fields: [patientId], references: [id], onDelete: Cascade)
   amount        Float
   method        PaymentMethod @default(CASH)
-  description   String?
+  description   String?       @db.Text
   collectedById String?
   collectedBy   User?         @relation("FeeCollectedBy", fields: [collectedById], references: [id])
   createdAt     DateTime      @default(now())

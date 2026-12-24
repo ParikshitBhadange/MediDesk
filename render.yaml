@@ -6,7 +6,9 @@ services:
     runtime: docker
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
-    dockerCommand: node server.js
+    # dockerCommand: node server.js
+
+    
     # backend/Dockerfile is multi-stage with "production" as the final stage,
     # so a plain `docker build` (no --target) already builds that stage.
     plan: starter

@@ -15,8 +15,8 @@ jobs:
         working-directory: backend
     env:
       NODE_ENV: development
-      DATABASE_URL: "postgresql://user:password@localhost:5432/medidesk_ci"
-      DIRECT_URL: "postgresql://user:password@localhost:5432/medidesk_ci"
+      DATABASE_URL: "mysql://2JdvQE7JNJnvXcQ.root:<PASSWORD>@gateway01.ap-northeast-1.prod.aws.tidbcloud.com:4000/medidesk_storage"
+      DIRECT_URL: "mysql://2JdvQE7JNJnvXcQ.root:<PASSWORD>@gateway01.ap-northeast-1.prod.aws.tidbcloud.com:4000/medidesk_storage"
       JWT_SECRET: "ci-only-placeholder-secret"
       CLIENT_ORIGIN: "http://localhost:5173"
     steps:
