@@ -10,9 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { api, apiErrorMessage } from "@/lib/api";
+import { useLive } from "@/lib/useLive";
 import { exportToPDF, exportToExcel, printHTML } from "@/lib/export";
 import { todayInIST } from "@/lib/utils";
-import { useLive } from "@/lib/useLive";
 
 const CONDITION_TONE = { CRITICAL: "destructive", HIGH: "warning", MEDIUM: "accent", LOW: "success" };
 
@@ -90,7 +90,7 @@ export default function ReceptionistPage() {
     loadPatients();
   }, [loadPatients]);
 
-    const latestLoad = useRef(loadPatients);
+  const latestLoad = useRef(loadPatients);
   latestLoad.current = loadPatients;
   useLive(() => latestLoad.current());
 
@@ -127,6 +127,7 @@ export default function ReceptionistPage() {
 
   async function toggleSentToDoctor(patient, checked) {
     setQueueTogglingIds((prev) => new Set(prev).add(patient.id));
+    // Show the tick immediately; roll back if the server rejects it.
     setPatients((prev) => prev.map((p) => (p.id === patient.id ? { ...p, queuedAt: checked ? new Date().toISOString() : null } : p)));
     try {
       const { data } = await api.patch(`/patients/${patient.id}/queue`, { queued: checked });

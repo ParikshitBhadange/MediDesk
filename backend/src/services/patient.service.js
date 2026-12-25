@@ -7,7 +7,7 @@ const DOCTOR_SELECT = { select: { id: true, name: true, specialty: true } };
 async function listPatients({ conditionLevel, search, date }) {
   const where = {};
   if (conditionLevel && conditionLevel !== "all") where.conditionLevel = conditionLevel;
-  if (search) where.name = { contains: search, mode: "insensitive" };
+  if (search) where.name = { contains: search };
   if (date) {
     const { start, end } = getDayRange(date);
     where.createdAt = { gte: start, lt: end };
@@ -26,7 +26,7 @@ async function createPatient(data, createdById) {
   const contact = data.contact?.trim() || null;
 
   if (contact) {
-        const existing = await prisma.patient.findFirst({ where: { contact, name: data.name.trim() } });
+    const existing = await prisma.patient.findFirst({ where: { contact, name: data.name.trim() } });
     if (existing) {
       return prisma.patient.update({
         where: { id: existing.id },

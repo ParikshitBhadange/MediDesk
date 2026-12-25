@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { api, getToken } from "@/lib/api";
 
+// Calls onChange whenever the server reports new data. Reconnects automatically.
 export function useLive(onChange) {
   const callback = useRef(onChange);
   callback.current = onChange;
@@ -15,7 +16,7 @@ export function useLive(onChange) {
           signal: abort.signal,
         });
         if (!res.ok) throw new Error("Live updates unavailable");
-        callback.current();
+        callback.current(); // catch up on anything missed while disconnected
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         for (;;) {
@@ -24,7 +25,7 @@ export function useLive(onChange) {
           if (decoder.decode(value).includes("data:")) callback.current();
         }
       } catch {
-        /* catch block */
+        /* retry below */
       }
       if (!abort.signal.aborted) timer = setTimeout(connect, 3000);
     }

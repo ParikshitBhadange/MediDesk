@@ -1,3 +1,4 @@
+// Server-Sent Events: tells open screens that data changed (single server instance).
 const clients = new Set();
 
 function stream(req, res) {

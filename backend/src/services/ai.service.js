@@ -102,29 +102,40 @@ function formatHistoryForPrompt(consultations) {
 //  - Returning patient: a date-wise, ChatGPT-style recap of every past visit
 //    (disease, prescription, brief note), plus a one-line "last treatment"
 //    summary — kept short so it's genuinely quick to read between patients.
+// Cached by the exact prompt, so any change in the records produces a fresh summary.
+const cache = new Map();
+
+async function cachedSummary(prompt, patientName, temperature) {
+  // Remove the name and phone-like numbers before anything leaves the server.
+  let safe = prompt.replace(/\+?\d[\d\s-]{8,}\d/g, "[number]");
+  for (const part of String(patientName || "").split(/\s+/).filter((p) => p.length > 2)) {
+    safe = safe.replace(new RegExp(part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "[patient]");
+  }
+  if (!cache.has(safe)) {
+    const summary = await chatComplete(safe, { temperature });
+    if (cache.size >= 200) cache.delete(cache.keys().next().value);
+    cache.set(safe, summary);
+  }
+  return cache.get(safe);
+}
+
 async function generatePatientSummary({ patient, consultations }) {
   const isNew = !consultations || consultations.length === 0;
 
   if (isNew) {
-    const prompt = `You are a clinical assistant giving a doctor a 5-second first impression of a NEW patient, before the consultation starts.
-
-Patient name: ${patient.name}
-Intake description (from reception): ${patient.description || "not provided"}
-Condition level flagged at intake: ${patient.conditionLevel || "LOW"}
-
-This patient has no visit history. Based only on the above, write a short first-impression note for the doctor's side panel, plain text, no markdown symbols, using exactly these three lines:
-Likely area of concern: <a plausible, general disease/condition name based on the description — say "insufficient information" if the description is too vague>
-Patient likely feeling: <1 short sentence, empathetic and plain>
-What a normal report looks like: <1 short sentence on what a routine/baseline finding would be for this kind of complaint>
-Keep the whole thing under 60 words total. No disclaimers, no preamble, no "as an AI" language — the doctor already knows this is a suggestion, not a diagnosis.`;
-    const summary = await chatComplete(prompt, { temperature: 0.4 });
-    return { isNew: true, summary };
+    const prompt = `You prepare a doctor for a NEW patient. Never name or guess a disease or diagnosis, and suggest no medicines.
+Intake description: ${patient.description || "not provided"}
+Condition level at intake: ${patient.conditionLevel || "LOW"}
+Reply in plain text under 70 words with exactly three lines:
+Symptoms reported: <only what the description states>
+Questions to ask: <3 short questions>
+Red flags to check: <warning signs to rule out>`;
+    return { isNew: true, summary: await cachedSummary(prompt, patient.name, 0.3) };
   }
 
   const history = formatHistoryForPrompt(consultations);
   const prompt = `You are a clinical assistant preparing a quick recap for a doctor about to see a RETURNING patient.
 
-Patient name: ${patient.name}
 Visit history, most recent first:
 
 ${history}
@@ -133,7 +144,7 @@ Write a short, date-wise recap in plain text (no markdown symbols like ** or ##,
 Last treatment: <one short line summarising the most recent treatment>
 Overview: <one short line on the overall pattern across visits, e.g. recurring issue, improving, new complaint>
 Keep the ENTIRE response under 150 words. No disclaimers, no preamble — just the recap.`;
-  const summary = await chatComplete(prompt, { temperature: 0.3 });
+  const summary = await cachedSummary(prompt, patient.name, 0.3);
   return { isNew: false, summary };
 }
 

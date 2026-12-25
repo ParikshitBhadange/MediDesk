@@ -38,7 +38,6 @@ app.get("/api/health", (_req, res) => res.json({ success: true, status: "ok", up
 
 app.get("/api/live", requireAuth, live.stream);
 app.use(["/api/patients", "/api/doctor", "/api/admin"], live.notifyOnChange);
-
 app.use("/api/auth", authRoutes);
 app.use("/api/patients", patientRoutes);
 app.use("/api/doctor", doctorRoutes);
