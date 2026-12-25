@@ -44,6 +44,8 @@ export default [
         FormData: "readonly",
         URL: "readonly",
         Blob: "readonly",
+        AbortController: "readonly",
+        TextDecoder: "readonly",
       },
     },
     plugins: {
