@@ -173,34 +173,45 @@ export default function DoctorPage() {
   // resumes at whoever is genuinely still waiting, not back at patient #1.
   async function nextPatient() {
     if (!current || advancing) return;
+    const leaving = current;
     setAdvancing(true);
+    setQueue((prev) => prev.filter((p) => p.id !== leaving.id));
     try {
-      await api.patch(`/patients/${current.id}/queue`, { queued: false });
-      setQueue((prev) => prev.filter((p) => p.id !== current.id));
+      await api.patch(`/patients/${leaving.id}/queue`, { queued: false });
     } catch (err) {
       toast.error(apiErrorMessage(err));
+      loadQueue();
     } finally {
       setAdvancing(false);
     }
   }
 
+  // Rows change on screen at once; the server confirms in the background.
   async function addItem() {
     if (!newItem.medicine.trim()) return toast.error("Medicine required");
-    if (!consultation || !current) return;
+    if (!consultation || !current) return toast.error("Still loading this patient");
+    const draft = { ...newItem };
+    const tempId = `tmp-${Date.now()}`;
+    setPrescriptions((list) => [...list, { ...draft, id: tempId, sequence: list.length + 1 }]);
+    setNewItem({ medicine: "", dosage: "", frequency: "", duration: "", instructions: "" });
     try {
-      await api.post(`/doctor/consultations/${consultation.id}/items`, { ...newItem, patientId: current.id });
-      setNewItem({ medicine: "", dosage: "", frequency: "", duration: "", instructions: "" });
-      refreshItems();
+      const { data } = await api.post(`/doctor/consultations/${consultation.id}/items`, { ...draft, patientId: current.id });
+      setPrescriptions((list) => list.map((p) => (p.id === tempId ? data.data : p)));
     } catch (err) {
+      setPrescriptions((list) => list.filter((p) => p.id !== tempId));
+      setNewItem(draft);
       toast.error(apiErrorMessage(err));
     }
   }
 
   async function removeItem(id) {
+    if (String(id).startsWith("tmp-")) return;
+    const before = prescriptions;
+    setPrescriptions(before.filter((p) => p.id !== id));
     try {
       await api.delete(`/doctor/items/${id}`);
-      refreshItems();
     } catch (err) {
+      setPrescriptions(before);
       toast.error(apiErrorMessage(err));
     }
   }
@@ -354,7 +365,7 @@ export default function DoctorPage() {
           </div>
           <div className="flex justify-between gap-2">
             <Button variant="outline" size="sm" onClick={generateReport}><FileDown className="h-4 w-4 mr-1.5" /> Report PDF</Button>
-            <Button size="sm" onClick={async () => (await saveConsultation()) && setSharing(true)}>Save consultation</Button>
+            <Button size="sm" onClick={() => { setSharing(true); saveConsultation(); }}>Save consultation</Button>
           </div>
         </Card>
 

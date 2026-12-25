@@ -22,30 +22,35 @@ async function listPatients({ conditionLevel, search, date }) {
   });
 }
 
+// One record per person: same phone (last 10 digits) and same name.
 async function createPatient(data, createdById) {
-  const contact = data.contact?.trim() || null;
+  const name = data.name.trim().replace(/\s+/g, " ");
+  const contact = (data.contact || "").replace(/\D/g, "").slice(-10);
+  if (contact.length !== 10) throw new ApiError(400, "A 10-digit phone number is required");
 
-  if (contact) {
-    const existing = await prisma.patient.findFirst({ where: { contact, name: data.name.trim() } });
-    if (existing) {
-      return prisma.patient.update({
-        where: { id: existing.id },
-        data: {
-          name: data.name,
-          description: data.description || null,
-          conditionLevel: data.conditionLevel,
-          doctorId: data.doctorId || null,
-          createdById,
-          createdAt: new Date(),
-        },
-        include: { assignedDoctor: DOCTOR_SELECT },
-      });
-    }
+  const matches = await prisma.patient.findMany({ where: { contact: { endsWith: contact.slice(-4) } }, orderBy: { createdAt: "asc" } });
+  const existing = matches.find(
+    (p) => (p.contact || "").replace(/\D/g, "").slice(-10) === contact && p.name.trim().replace(/\s+/g, " ").toLowerCase() === name.toLowerCase(),
+  );
+  if (existing) {
+    return prisma.patient.update({
+      where: { id: existing.id },
+      data: {
+        description: data.description || existing.description,
+        conditionLevel: data.conditionLevel,
+        doctorId: data.doctorId || null,
+        createdById,
+        createdAt: new Date(),
+        queuedAt: null,
+        seenAt: null,
+      },
+      include: { assignedDoctor: DOCTOR_SELECT },
+    });
   }
 
   return prisma.patient.create({
     data: {
-      name: data.name,
+      name,
       contact,
       description: data.description || null,
       conditionLevel: data.conditionLevel,
@@ -84,7 +89,7 @@ async function setQueueStatus(id, queued, requestingUser) {
 
   return prisma.patient.update({
     where: { id },
-    data: { queuedAt: queued ? new Date() : null },
+    data: queued ? { queuedAt: new Date(), seenAt: null } : { queuedAt: null },
     include: { assignedDoctor: DOCTOR_SELECT },
   });
 }

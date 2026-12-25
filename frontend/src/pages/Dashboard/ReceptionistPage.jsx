@@ -38,7 +38,7 @@ async function fetchDoctorsCached() {
 // mirrors the FIFO order the backend's doctor queue uses.
 function queuePosition(patients, patientId) {
   const queued = patients
-    .filter((p) => p.queuedAt)
+    .filter((p) => p.queuedAt && !p.seenAt)
     .sort((a, b) => new Date(a.queuedAt) - new Date(b.queuedAt));
   return queued.findIndex((p) => p.id === patientId) + 1;
 }
@@ -281,7 +281,7 @@ export default function ReceptionistPage() {
                   ) : patients.length === 0 ? (
                     <tr><td colSpan={6} className="py-6 text-center text-muted-foreground">No patients yet</td></tr>
                   ) : (
-                    patients.map((p) => (
+                    [...patients].sort((a, b) => Boolean(a.seenAt) - Boolean(b.seenAt)).map((p) => (
                       <tr key={p.id} className="border-b last:border-0 hover:bg-muted/40">
                         <td className="py-2 font-medium">{p.name}</td>
                         <td className="py-2 text-muted-foreground">{p.assignedDoctor?.name ?? "—"}</td>
@@ -290,6 +290,10 @@ export default function ReceptionistPage() {
                         <td className="py-2 text-muted-foreground">{new Date(p.createdAt).toLocaleString()}</td>
                         <td className="py-2">
                           <div className="flex items-center gap-2">
+                            {p.seenAt ? (
+                              <Badge tone="success">✓ Consulted</Badge>
+                            ) : (
+                              <>
                             <Checkbox
                               checked={!!p.queuedAt}
                               disabled={queueTogglingIds.has(p.id)}
@@ -298,6 +302,8 @@ export default function ReceptionistPage() {
                             />
                             {p.queuedAt && (
                               <Badge tone="accent">#{queuePosition(patients, p.id)}</Badge>
+                            )}
+                              </>
                             )}
                           </div>
                         </td>

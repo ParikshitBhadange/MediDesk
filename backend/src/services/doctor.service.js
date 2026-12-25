@@ -42,7 +42,11 @@ async function getOrCreateTodayConsultation(patientId, doctorId, role) {
 async function updateConsultation(id, data) {
   const consultation = await prisma.consultation.findUnique({ where: { id } });
   if (!consultation) throw new ApiError(404, "Consultation not found");
-  return prisma.consultation.update({ where: { id }, data });
+  const [updated] = await prisma.$transaction([
+    prisma.consultation.update({ where: { id }, data }),
+    prisma.patient.update({ where: { id: consultation.patientId }, data: { seenAt: new Date() } }),
+  ]);
+  return updated;
 }
 
 async function getPrescriptionItems(consultationId) {

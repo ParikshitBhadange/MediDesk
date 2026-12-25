@@ -119,7 +119,11 @@ async function cachedSummary(prompt, patientName, temperature) {
   return cache.get(safe);
 }
 
-async function generatePatientSummary({ patient, consultations }) {
+async function generatePatientSummary({ patient, consultations: all }) {
+  // Skip blank records (one is created as soon as today's visit is opened).
+  const consultations = (all || []).filter(
+    (c) => c.disease || c.symptoms || c.cause || c.condition || c.additionalNote || c.patientDescription || c.prescriptions?.some((p) => p.items?.length),
+  );
   const isNew = !consultations || consultations.length === 0;
 
   if (isNew) {

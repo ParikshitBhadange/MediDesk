@@ -80,6 +80,8 @@ model Patient {
   // queue order, so patients line up First In First Out based on when they
   // were actually sent in, not when they were registered.
   queuedAt       DateTime?
+  // Set when the doctor saves the consultation for this visit
+  seenAt   DateTime?
 
   consultations Consultation[]
   meetings      Meeting[]
