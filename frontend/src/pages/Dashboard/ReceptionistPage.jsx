@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { api, apiErrorMessage } from "@/lib/api";
 import { exportToPDF, exportToExcel, printHTML } from "@/lib/export";
 import { todayInIST } from "@/lib/utils";
+import { useLive } from "@/lib/useLive";
 
 const CONDITION_TONE = { CRITICAL: "destructive", HIGH: "warning", MEDIUM: "accent", LOW: "success" };
 
@@ -89,6 +90,10 @@ export default function ReceptionistPage() {
     loadPatients();
   }, [loadPatients]);
 
+    const latestLoad = useRef(loadPatients);
+  latestLoad.current = loadPatients;
+  useLive(() => latestLoad.current());
+
   useEffect(() => {
     if (selectedPatientId && !patients.some((p) => p.id === selectedPatientId)) {
       setSelectedPatientId("");
@@ -122,10 +127,12 @@ export default function ReceptionistPage() {
 
   async function toggleSentToDoctor(patient, checked) {
     setQueueTogglingIds((prev) => new Set(prev).add(patient.id));
+    setPatients((prev) => prev.map((p) => (p.id === patient.id ? { ...p, queuedAt: checked ? new Date().toISOString() : null } : p)));
     try {
       const { data } = await api.patch(`/patients/${patient.id}/queue`, { queued: checked });
       setPatients((prev) => prev.map((p) => (p.id === patient.id ? data.data : p)));
     } catch (err) {
+      setPatients((prev) => prev.map((p) => (p.id === patient.id ? patient : p)));
       toast.error(apiErrorMessage(err));
     } finally {
       setQueueTogglingIds((prev) => {

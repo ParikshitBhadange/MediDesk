@@ -26,7 +26,7 @@ async function createPatient(data, createdById) {
   const contact = data.contact?.trim() || null;
 
   if (contact) {
-    const existing = await prisma.patient.findFirst({ where: { contact } });
+        const existing = await prisma.patient.findFirst({ where: { contact, name: data.name.trim() } });
     if (existing) {
       return prisma.patient.update({
         where: { id: existing.id },

@@ -13,6 +13,9 @@ const doctorRoutes = require("./routes/doctor.routes");
 const adminRoutes = require("./routes/admin.routes");
 const appointmentRoutes = require("./routes/appointment.routes");
 
+const { requireAuth } = require("./middleware/auth");
+const live = require("./utils/live");
+
 const app = express();
 
 app.set("trust proxy", 1);
@@ -32,6 +35,9 @@ const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 50, standardHeade
 app.use("/api/auth", authLimiter);
 
 app.get("/api/health", (_req, res) => res.json({ success: true, status: "ok", uptime: process.uptime() }));
+
+app.get("/api/live", requireAuth, live.stream);
+app.use(["/api/patients", "/api/doctor", "/api/admin"], live.notifyOnChange);
 
 app.use("/api/auth", authRoutes);
 app.use("/api/patients", patientRoutes);

@@ -12,19 +12,13 @@ import { api, apiErrorMessage } from "@/lib/api";
 import { shareOnWhatsApp, exportToPDF, exportConsultationReportPDF } from "@/lib/export";
 import { useAuth } from "@/context/AuthContext";
 import ReportViewModal from "@/components/ReportViewModal";
-
+import { useLive } from "@/lib/useLive";
 
 export default function DoctorPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [queue, setQueue] = useState([]);
   const [loadingQueue, setLoadingQueue] = useState(true);
-  // Advancing to the "next patient" now dequeues the current one server-side
-  // (clears queuedAt) instead of just bumping a local array index. That
-  // means the queue itself always reflects who's actually still waiting —
-  // reloading the page, or the receptionist checking someone new in, is
-  // reflected correctly, and the doctor never has to re-click past patients
-  // they already saw before this reload.
   const [advancing, setAdvancing] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
@@ -38,8 +32,6 @@ export default function DoctorPage() {
   const [symptoms, setSymptoms] = useState("");
   const [pDesc, setPDesc] = useState("");
   const [additionalNote, setAdditionalNote] = useState("");
-  const [aiSuggestion, setAiSuggestion] = useState("");
-  const [analysing, setAnalysing] = useState(false);
 
   const [aiPatientSummary, setAiPatientSummary] = useState(null); // { isNew, summary }
   const [loadingPatientSummary, setLoadingPatientSummary] = useState(false);
@@ -52,8 +44,8 @@ export default function DoctorPage() {
 
   const current = queue[0];
 
+  // Only the first load shows the spinner; later refreshes are silent.
   const loadQueue = useCallback(async () => {
-    setLoadingQueue(true);
     try {
       const { data } = await api.get("/doctor/queue");
       setQueue(data.data);
@@ -64,27 +56,45 @@ export default function DoctorPage() {
     }
   }, []);
 
-  useEffect(() => {
+  const loadMeetings = useCallback(async () => {
+    try {
+      const { data } = await api.get("/doctor/meetings");
+      setMeetings(data.data);
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    }
+  }, []);
+
+  useLive(() => {
     loadQueue();
-    api
-      .get("/doctor/meetings")
-      .then(({ data }) => setMeetings(data.data))
-      .catch((err) => toast.error(apiErrorMessage(err)));
-  }, [loadQueue]);
+    loadMeetings();
+  });
 
   useEffect(() => {
+    loadQueue();
+    loadMeetings();
+  }, [loadQueue, loadMeetings]);
+
+  useEffect(() => {
+    // Clear the previous patient at once so nothing is saved to the wrong record.
+    setConsultation(null);
+    setPreviousConsultations([]);
+    setPrescriptions([]);
+    setCause(""); setCondition(""); setDisease(""); setSymptoms(""); setPDesc(""); setAdditionalNote("");
+    setEditing(false);
     if (!current) return;
+
+    let stale = false;
     setEditName(current.name);
     setEditContact(current.contact ?? "");
     setEditDesc(current.description ?? "");
-
-    api.get(`/doctor/patients/${current.id}/consultation`).then(({ data }) => setConsultation(data.data));
-    api.get(`/doctor/patients/${current.id}/consultations`).then(({ data }) => setPreviousConsultations(data.data));
+    api.get(`/doctor/patients/${current.id}/consultation`).then(({ data }) => !stale && setConsultation(data.data));
+    api.get(`/doctor/patients/${current.id}/consultations`).then(({ data }) => !stale && setPreviousConsultations(data.data));
+    return () => {
+      stale = true;
+    };
   }, [current?.id]);
 
-  // Auto-runs the moment a patient's name comes up in the queue: a quick
-  // "first impression" for a new patient, or a date-wise recap of past
-  // visits for a returning one. No button click needed.
   useEffect(() => {
     if (!current?.id) return;
     let cancelled = false;
@@ -115,7 +125,6 @@ export default function DoctorPage() {
     setSymptoms(consultation.symptoms ?? "");
     setPDesc(consultation.patientDescription ?? "");
     setAdditionalNote(consultation.additionalNote ?? "");
-    setAiSuggestion("");
     api.get(`/doctor/consultations/${consultation.id}/items`).then(({ data }) => setPrescriptions(data.data));
   }, [consultation?.id]);
 
@@ -152,10 +161,6 @@ export default function DoctorPage() {
     }
   }
 
-  // Marks the current patient as seen (clears their queuedAt) and drops
-  // them from the local queue. Because this happens server-side, a page
-  // reload — or the doctor closing the tab and coming back later — always
-  // resumes at whoever is genuinely still waiting, not back at patient #1.
   async function nextPatient() {
     if (!current || advancing) return;
     setAdvancing(true);
@@ -187,18 +192,6 @@ export default function DoctorPage() {
       refreshItems();
     } catch (err) {
       toast.error(apiErrorMessage(err));
-    }
-  }
-
-  async function onAnalyse() {
-    setAnalysing(true);
-    try {
-      const { data } = await api.post("/doctor/analyse", { symptoms, disease, cause, condition, patientDescription: pDesc });
-      setAiSuggestion(data.data.suggestion);
-    } catch (err) {
-      toast.error(apiErrorMessage(err));
-    } finally {
-      setAnalysing(false);
     }
   }
 
@@ -251,25 +244,23 @@ export default function DoctorPage() {
 
   if (loadingQueue) {
     return (
-      <div className="p-8 flex items-center justify-between gap-2">
-        
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading queue…
-        </div>
-    
+      <div className="p-8 flex items-center gap-2">
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading queue…
+      </div>
     );
   }
 
   if (queue.length === 0) {
-  return (
-    <div className="p-8">
-      <h1 className="text-2xl font-semibold">Doctor</h1>
-      <p className="text-muted-foreground mt-2">No patients in today queue yet. Reception will route them here.</p>
-      <Button variant="outline" size="sm" className="mt-4" onClick={() => navigate("/doctor/search")}>
-        <Search className="h-4 w-4 mr-1.5" /> Search a previous patient
-      </Button>
-    </div>
-  );
-}
+    return (
+      <div className="p-8">
+        <h1 className="text-2xl font-semibold">Doctor</h1>
+        <p className="text-muted-foreground mt-2">No patients in today queue yet. Reception will route them here.</p>
+        <Button variant="outline" size="sm" className="mt-4" onClick={() => navigate("/doctor/search")}>
+          <Search className="h-4 w-4 mr-1.5" /> Search a previous patient
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 lg:p-8 space-y-6 max-w-[1500px] mx-auto">
@@ -350,7 +341,7 @@ export default function DoctorPage() {
           </div>
           <div className="flex justify-between gap-2">
             <Button variant="outline" size="sm" onClick={generateReport}><FileDown className="h-4 w-4 mr-1.5" /> Report PDF</Button>
-            <Button size="sm" onClick={saveConsultation}>Save consultation</Button>
+            <Button size="sm" onClick={saveConsultation} disabled={!consultation}>Save consultation</Button>
           </div>
         </Card>
 
@@ -384,19 +375,8 @@ export default function DoctorPage() {
 
           {!loadingPatientSummary && !aiPatientSummary && (
             <p className="text-xs text-muted-foreground">
-              AI summary unavailable. Make sure <code>AI_API_KEY</code> is set in the backend <code>.env</code>.
+              AI summary unavailable. Check the AI settings in the backend <code>.env</code>.
             </p>
-          )}
-        </Card>
-
-        <Card className="p-4 space-y-3">
-          <h3 className="font-medium text-sm flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /> AI Analyse</h3>
-          <p className="text-xs text-muted-foreground">Suggest prescriptions from symptoms, disease, and cause.</p>
-          <Button size="sm" className="w-full" onClick={onAnalyse} disabled={analysing}>
-            {analysing ? <><Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> Analysing…</> : "Analyse"}
-          </Button>
-          {aiSuggestion && (
-            <div className="text-xs bg-muted/50 p-3 rounded-md whitespace-pre-wrap max-h-[380px] overflow-auto">{aiSuggestion}</div>
           )}
         </Card>
       </div>
@@ -441,9 +421,7 @@ export default function DoctorPage() {
                           <tr key={c.id} className="border-b last:border-0">
                             <td className="py-2 whitespace-nowrap">{new Date(c.createdAt).toLocaleDateString()}</td>
                             <td className="max-w-[140px] truncate">{c.disease ?? "—"}</td>
-                            <td className="max-w-[180px] truncate">
-                              {items.map((i) => i.medicine).join(", ") || "—"}
-                            </td>
+                            <td className="max-w-[180px] truncate">{items.map((i) => i.medicine).join(", ") || "—"}</td>
                             <td className="py-2">
                               <div className="flex justify-end gap-1">
                                 <Button size="icon" variant="ghost" title="View report" onClick={() => setViewingReport(c)}>
@@ -467,11 +445,7 @@ export default function DoctorPage() {
 
               <div>
                 <h3 className="font-medium text-sm mb-3">Meeting schedule</h3>
-                <ScheduleMeeting
-                  patientId={current?.id}
-                  consultationId={consultation?.id}
-                  onCreated={() => api.get("/doctor/meetings").then(({ data }) => setMeetings(data.data))}
-                />
+                <ScheduleMeeting patientId={current?.id} consultationId={consultation?.id} onCreated={loadMeetings} />
                 <div className="overflow-x-auto mt-4">
                   <table className="w-full text-sm">
                     <thead className="text-left text-xs text-muted-foreground uppercase border-b">
@@ -496,7 +470,7 @@ export default function DoctorPage() {
 
           <TabsContent value="note" className="pt-4">
             <Textarea rows={6} value={additionalNote} onChange={(e) => setAdditionalNote(e.target.value)} placeholder="Additional notes…" />
-            <div className="flex justify-end mt-3"><Button size="sm" onClick={saveConsultation}>Save note</Button></div>
+            <div className="flex justify-end mt-3"><Button size="sm" onClick={saveConsultation} disabled={!consultation}>Save note</Button></div>
           </TabsContent>
         </Tabs>
       </Card>

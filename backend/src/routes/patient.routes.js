@@ -10,23 +10,21 @@ const {
   collectFeeSchema,
 } = require("../validations/patient.validation");
 
+const { owns } = require("../middleware/ownership");
+
 const router = Router();
+const ownPatient = owns("patient", (req) => req.params.id);
+const frontDesk = requireRole("RECEPTIONIST", "ADMIN");
+const staff = requireRole("RECEPTIONIST", "ADMIN", "DOCTOR");
 
 router.use(requireAuth);
-
-router.get("/", patientController.list);
+router.get("/", frontDesk, patientController.list);
 router.get("/doctors", patientController.doctors);
-router.post("/", requireRole("RECEPTIONIST", "ADMIN"), validate(createPatientSchema), patientController.create);
-router.patch("/:id", requireRole("RECEPTIONIST", "ADMIN", "DOCTOR"), validate(updatePatientSchema), patientController.update);
-router.patch(
-  "/:id/queue",
-  requireRole("RECEPTIONIST", "ADMIN", "DOCTOR"),
-  validate(setQueueStatusSchema),
-  patientController.setQueueStatus,
-);
+router.post("/", frontDesk, validate(createPatientSchema), patientController.create);
+router.patch("/:id", staff, ownPatient, validate(updatePatientSchema), patientController.update);
+router.patch("/:id/queue", staff, ownPatient, validate(setQueueStatusSchema), patientController.setQueueStatus);
 router.delete("/:id", requireRole("ADMIN"), patientController.remove);
-
-router.get("/fees", patientController.listFees);
-router.post("/fees", requireRole("RECEPTIONIST", "ADMIN"), validate(collectFeeSchema), patientController.collectFee);
+router.get("/fees", frontDesk, patientController.listFees);
+router.post("/fees", frontDesk, validate(collectFeeSchema), patientController.collectFee);
 
 module.exports = router;

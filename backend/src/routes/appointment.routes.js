@@ -9,7 +9,8 @@ const { ok } = require("../utils/response");
 
 const router = Router();
 
-router.use(requireAuth);
+const { requireRole } = require("../middleware/role");
+router.use(requireAuth, requireRole("RECEPTIONIST", "ADMIN"));
 
 router.get(
   "/",

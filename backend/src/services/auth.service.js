@@ -28,7 +28,12 @@ const PUBLIC_USER_FIELDS = {
   createdAt: true,
 };
 
-async function register({ name, email, password, role, specialty }) {
+async function register({ name, email, password, specialty }) {
+  if (process.env.ALLOW_SIGNUP !== "true") {
+    throw new ApiError(403, "Signup is disabled. Ask your administrator.");
+  }
+  const role = "RECEPTIONIST";
+
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) throw new ApiError(409, "An account with this email already exists");
 
