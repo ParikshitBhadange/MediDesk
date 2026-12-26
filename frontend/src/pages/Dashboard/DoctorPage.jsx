@@ -1,3 +1,5 @@
+import { clinicalText } from "@/lib/consultation";
+import PrescriptionCombo from "@/components/PrescriptionCombo";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -34,10 +36,8 @@ export default function DoctorPage() {
   const [editDesc, setEditDesc] = useState("");
 
   const [consultation, setConsultation] = useState(null);
-  const [cause, setCause] = useState("");
   const [condition, setCondition] = useState("");
   const [disease, setDisease] = useState("");
-  const [symptoms, setSymptoms] = useState("");
   const [pDesc, setPDesc] = useState("");
   const [additionalNote, setAdditionalNote] = useState("");
   const [aiPatientSummary, setAiPatientSummary] = useState(null); // { isNew, summary }
@@ -81,7 +81,7 @@ export default function DoctorPage() {
     setConsultation(null);
     setPreviousConsultations([]);
     setPrescriptions([]);
-    setCause(""); setCondition(""); setDisease(""); setSymptoms(""); setPDesc(""); setAdditionalNote("");
+    setCondition(""); setDisease(""); setPDesc(""); setAdditionalNote("");
     setEditing(false);
     setSharing(false);
     if (!current) return;
@@ -124,10 +124,8 @@ export default function DoctorPage() {
 
   useEffect(() => {
     if (!consultation) return;
-    setCause(consultation.cause ?? "");
     setCondition(consultation.condition ?? "");
-    setDisease(consultation.disease ?? "");
-    setSymptoms(consultation.symptoms ?? "");
+    setDisease(clinicalText(consultation));
     setPDesc(consultation.patientDescription ?? "");
     setAdditionalNote(consultation.additionalNote ?? "");
     api.get(`/doctor/consultations/${consultation.id}/items`).then(({ data }) => setPrescriptions(data.data));
@@ -141,10 +139,10 @@ export default function DoctorPage() {
     if (!consultation) return;
     try {
       await api.patch(`/doctor/consultations/${consultation.id}`, {
-        cause,
+        cause: "",
         condition,
         disease,
-        symptoms,
+        symptoms: "",
         patientDescription: pDesc,
         additionalNote,
       });
@@ -238,10 +236,8 @@ export default function DoctorPage() {
     exportToPDF(`Doctor Report — ${current.name}`, ["Field", "Value"], [
       ["Patient", current.name],
       ["Contact", current.contact ?? ""],
-      ["Cause", cause],
       ["Condition", condition],
-      ["Disease", disease],
-      ["Symptoms", symptoms],
+      ["Diagnosis & symptoms", disease],
       ["Description", pDesc],
       ["Notes", additionalNote],
       ["Medications", prescriptions.map((p) => `${p.sequence}. ${p.medicine} ${p.dosage ?? ""}`).join(" | ")],
@@ -343,10 +339,10 @@ export default function DoctorPage() {
           <div className="border-t pt-3 space-y-2">
             <Input placeholder="Medicine" value={newItem.medicine} onChange={(e) => setNewItem({ ...newItem, medicine: e.target.value })} />
             <div className="grid grid-cols-2 gap-2">
-              <Input placeholder="Dosage" value={newItem.dosage} onChange={(e) => setNewItem({ ...newItem, dosage: e.target.value })} />
-              <Input placeholder="Frequency" value={newItem.frequency} onChange={(e) => setNewItem({ ...newItem, frequency: e.target.value })} />
-              <Input placeholder="Duration" value={newItem.duration} onChange={(e) => setNewItem({ ...newItem, duration: e.target.value })} />
-              <Input placeholder="Notes" value={newItem.instructions} onChange={(e) => setNewItem({ ...newItem, instructions: e.target.value })} />
+              <PrescriptionCombo field="dosage" placeholder="Dosage" value={newItem.dosage} onChange={(v) => setNewItem((item) => ({ ...item, dosage: v }))} />
+              <PrescriptionCombo field="frequency" placeholder="Frequency" value={newItem.frequency} onChange={(v) => setNewItem((item) => ({ ...item, frequency: v }))} />
+              <PrescriptionCombo field="duration" placeholder="Duration" value={newItem.duration} onChange={(v) => setNewItem((item) => ({ ...item, duration: v }))} />
+              <PrescriptionCombo field="instructions" placeholder="Notes" value={newItem.instructions} onChange={(v) => setNewItem((item) => ({ ...item, instructions: v }))} />
             </div>
             <Button size="sm" className="w-full" onClick={addItem}>
               <Plus className="h-4 w-4 mr-1" /> Add
@@ -357,10 +353,8 @@ export default function DoctorPage() {
         <Card className="p-5 space-y-3">
           <h3 className="font-medium">Consultation</h3>
           <div className="grid md:grid-cols-2 gap-3">
-            <div><Label>Cause</Label><Input value={cause} onChange={(e) => setCause(e.target.value)} /></div>
             <div><Label>Condition</Label><Input value={condition} onChange={(e) => setCondition(e.target.value)} /></div>
-            <div><Label>Disease</Label><Input value={disease} onChange={(e) => setDisease(e.target.value)} /></div>
-            <div><Label>Symptoms</Label><Input value={symptoms} onChange={(e) => setSymptoms(e.target.value)} /></div>
+            <div className="col-span-2"><Label>Diagnosis &amp; symptoms</Label><Input value={disease} onChange={(e) => setDisease(e.target.value)} placeholder="e.g. Viral fever; cough and body ache for 2 days" /></div>
             <div className="md:col-span-2"><Label>Patient description</Label><Textarea rows={3} value={pDesc} onChange={(e) => setPDesc(e.target.value)} /></div>
           </div>
           <div className="flex justify-between gap-2">
@@ -437,7 +431,7 @@ export default function DoctorPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="text-left text-xs text-muted-foreground uppercase border-b">
-                      <tr><th className="py-2">Date</th><th>Disease</th><th>Medications</th><th className="text-right">Actions</th></tr>
+                      <tr><th className="py-2">Date</th><th>Diagnosis</th><th>Medications</th><th className="text-right">Actions</th></tr>
                     </thead>
                     <tbody>
                       {previousConsultations.map((c) => {
@@ -445,7 +439,7 @@ export default function DoctorPage() {
                         return (
                           <tr key={c.id} className="border-b last:border-0">
                             <td className="py-2 whitespace-nowrap">{new Date(c.createdAt).toLocaleDateString()}</td>
-                            <td className="max-w-[140px] truncate">{c.disease ?? "—"}</td>
+                            <td className="max-w-[140px] truncate">{clinicalText(c) || "—"}</td>
                             <td className="max-w-[180px] truncate">
                               {items.map((i) => i.medicine).join(", ") || "—"}
                             </td>

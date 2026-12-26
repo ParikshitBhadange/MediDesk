@@ -1,3 +1,4 @@
+import { clinicalText } from "@/lib/consultation";
 // jsPDF, jspdf-autotable, and xlsx are large (jsPDF ~350KB, xlsx ~600KB+
 // minified). They're only ever needed when someone actually clicks an
 // export button, so they're dynamically imported here instead of at the
@@ -70,10 +71,8 @@ export async function exportConsultationReportPDF({ patientName, patientContact,
   y += 10;
 
   const fields = [
-    ["Cause", consultation.cause],
     ["Condition", consultation.condition],
-    ["Disease", consultation.disease],
-    ["Symptoms", consultation.symptoms],
+    ["Diagnosis & symptoms", clinicalText(consultation)],
     ["Patient description", consultation.patientDescription],
     ["Additional notes", consultation.additionalNote],
   ].filter(([, value]) => value && String(value).trim());

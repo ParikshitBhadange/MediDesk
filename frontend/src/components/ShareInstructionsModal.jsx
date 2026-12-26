@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
+import { api, apiErrorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -13,6 +14,15 @@ const LANG = {
 };
 // Translates dosing words only; numbers and unknown words stay as typed.
 const WORDS = [
+  ["as needed for fever/pain", "बुखार या दर्द होने पर", "ताप किंवा वेदना असल्यास"],
+  ["until symptoms resolve", "लक्षण ठीक होने तक", "लक्षणे बरी होईपर्यंत"],
+  ["continuous / long-term", "लंबे समय तक लगातार", "दीर्घकाळ सतत"],
+  ["external use only", "केवल बाहरी उपयोग के लिए", "फक्त बाह्य वापरासाठी"],
+  ["empty stomach", "खाली पेट", "रिकाम्या पोटी"], ["with warm water", "गुनगुने पानी के साथ", "कोमट पाण्यासोबत"],
+  ["apply locally", "प्रभावित जगह पर लगाएँ", "बाधित भागावर लावा"],
+  ["every other day", "एक दिन छोड़कर", "एक दिवसाआड"], ["four times daily", "दिन में 4 बार", "दिवसातून 4 वेळा"],
+  ["weekly", "हफ़्ते में एक बार", "आठवड्यातून एकदा"], ["puffs?", "पफ़", "पफ"], ["sachet", "पाउच", "पुडी"],
+  ["cap", "कैप्सूल", "कॅप्सूल"], ["inj", "इंजेक्शन", "इंजेक्शन"], ["&", "और", "आणि"],
   ["after (food|meals?|lunch|dinner)", "खाने के बाद", "जेवणानंतर"],
   ["before (food|meals?|lunch|dinner)", "खाने से पहले", "जेवणापूर्वी"],
   ["once (a day|daily)|od|1-0-0", "दिन में 1 बार", "दिवसातून 1 वेळा"],
@@ -126,39 +136,41 @@ function download(file) {
 export default function ShareInstructionsModal({ onClose, ...data }) {
   const [lang, setLang] = useState("en");
   const [text, setText] = useState(() => buildMessage("en", data));
-  const [file, setFile] = useState(null);
+  const [number, setNumber] = useState(data.patient.contact || "");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const doctor = data.doctorName.replace(/^dr\.?\s*/i, "");
+  const hasNumber = number.replace(/\D/g, "").length >= 10;
 
   function pick(next) {
     setLang(next);
     setText(buildMessage(next, data));
   }
 
-  // The PDF is prepared in advance: browsers only allow sharing immediately after a click.
-  useEffect(() => {
-    let stale = false;
-    setFile(null);
-    const timer = setTimeout(() => {
-      makePdf(text, doctor)
-        .then((pdf) => !stale && setFile(pdf))
-        .catch((err) => {
-          console.error(err);
-          toast.error("Could not create the PDF");
-        });
-    }, 300);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [text, doctor]);
+  // The server sends the PDF straight into this number's WhatsApp chat.
+  async function sendPdf() {
+    setBusy(true);
+    try {
+      await api.post("/doctor/whatsapp-pdf", await makePdf(text, doctor), {
+        params: { patientId: data.patient.id, to: number },
+        headers: { "Content-Type": "application/pdf" },
+      });
+      toast.success("PDF handed to WhatsApp for delivery");
+      onClose();
+    } catch (err) {
+      setFailed(true);
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  function sharePdf() {
-    const fallback = () => {
-      download(file);
-      toast.error("Sharing is not available here, so the PDF was downloaded");
-    };
-    if (!navigator.canShare?.({ files: [file] })) return fallback();
-    navigator.share({ files: [file] }).catch((err) => err.name !== "AbortError" && fallback());
+  async function downloadPdf() {
+    try {
+      download(await makePdf(text, doctor));
+    } catch {
+      toast.error("Could not create the PDF");
+    }
   }
 
   return (
@@ -172,9 +184,11 @@ export default function ShareInstructionsModal({ onClose, ...data }) {
         </div>
         <Textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} />
         <p className="text-right text-sm font-medium">Dr. {doctor}</p>
+        <input className="w-full border rounded-md px-3 py-2 text-sm bg-background" value={number} onChange={(e) => setNumber(e.target.value)} placeholder="WhatsApp number" aria-label="WhatsApp number" />
         <div className="flex justify-end flex-wrap gap-2">
           <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
-          <Button size="sm" disabled={!file} onClick={sharePdf}>{file ? "Share PDF" : "Preparing PDF…"}</Button>
+          {(!hasNumber || failed) && <Button variant="outline" size="sm" onClick={downloadPdf}>Download PDF</Button>}
+          {hasNumber && <Button size="sm" disabled={busy} onClick={sendPdf}>{busy ? "Sending…" : "Send PDF on WhatsApp"}</Button>}
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { clinicalText } from "@/lib/consultation";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -104,7 +105,7 @@ export default function DoctorPatientDetail() {
                   return (
                     <tr key={r.id} className="border-b last:border-0">
                       <td className="py-2 px-4 whitespace-nowrap">{new Date(r.createdAt).toLocaleDateString()}</td>
-                      <td className="px-4">{r.disease ?? "—"}</td>
+                      <td className="px-4">{clinicalText(r) || "—"}</td>
                       <td className="px-4 max-w-[240px] truncate">{items.map((i) => i.medicine).join(", ") || "—"}</td>
                       <td className="px-4">
                         <div className="flex justify-end gap-1">

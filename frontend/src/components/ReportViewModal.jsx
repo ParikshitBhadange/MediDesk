@@ -1,3 +1,4 @@
+import { clinicalText } from "@/lib/consultation";
 import { FileDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -8,10 +9,8 @@ import { Button } from "@/components/ui/button";
 export default function ReportViewModal({ report, patientName, patientContact, doctorName, onClose, onDownload }) {
   const items = (report.prescriptions ?? []).flatMap((p) => p.items ?? []);
   const fields = [
-    ["Cause", report.cause],
     ["Condition", report.condition],
-    ["Disease", report.disease],
-    ["Symptoms", report.symptoms],
+    ["Diagnosis & symptoms", clinicalText(report)],
     ["Patient description", report.patientDescription],
     ["Additional notes", report.additionalNote],
   ].filter(([, value]) => value && String(value).trim());

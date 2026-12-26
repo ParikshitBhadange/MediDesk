@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { clinicalText } from "@/lib/consultation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Search, Loader2, ChevronRight, ArrowLeft } from "lucide-react";
@@ -27,15 +28,18 @@ export default function DoctorPatientSearch() {
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const latestRequest = useRef(0);
+
   const runSearch = useCallback(async (q) => {
+    const request = ++latestRequest.current;
     setLoading(true);
     try {
-      const { data } = await api.get("/doctor/patients/search", { params: q ? { query: q } : {} });
-      setResults(data.data);
+      const { data } = await api.get("/doctor/patients/search", { params: q.trim() ? { query: q.trim() } : {} });
+      if (request === latestRequest.current) setResults(data.data);
     } catch (err) {
       toast.error(apiErrorMessage(err));
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, []);
 
@@ -104,7 +108,7 @@ export default function DoctorPatientSearch() {
                     >
                       <td className="py-3 px-4 font-medium">{p.name}</td>
                       <td className="px-4 text-muted-foreground">{p.contact ?? "—"}</td>
-                      <td className="px-4 text-muted-foreground">{lastConsult?.disease ?? "—"}</td>
+                      <td className="px-4 text-muted-foreground">{clinicalText(lastConsult) || "—"}</td>
                       <td className="px-4"><Badge tone={CONDITION_TONE[p.conditionLevel]}>{p.conditionLevel}</Badge></td>
                       <td className="px-4 text-muted-foreground">
                         {lastConsult ? new Date(lastConsult.createdAt).toLocaleDateString() : "—"}

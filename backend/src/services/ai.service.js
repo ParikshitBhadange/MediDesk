@@ -84,8 +84,7 @@ function formatHistoryForPrompt(consultations) {
       const meds = items.map((i) => [i.medicine, i.dosage].filter(Boolean).join(" ")).join(", ");
       return [
         `Date: ${new Date(c.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`,
-        `Disease: ${c.disease || "not recorded"}`,
-        `Symptoms: ${c.symptoms || "not recorded"}`,
+        `Diagnosis and symptoms: ${[...new Set([c.disease, c.cause, c.symptoms].filter(Boolean))].join("; ") || "not recorded"}`,
         `Prescription: ${meds || "none"}`,
         `Notes: ${c.additionalNote || "none"}`,
       ].join("\n");

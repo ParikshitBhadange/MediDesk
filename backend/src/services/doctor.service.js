@@ -58,7 +58,6 @@ async function getPrescriptionItems(consultationId) {
   });
 }
 
-
 const { withLock } = require("../utils/lock");
 
 function addPrescriptionItem(consultationId, patientId, doctorId, item) {
@@ -149,7 +148,7 @@ async function searchMyPatients(doctorId, query, role) {
         where: consultationFilter,
         orderBy: { createdAt: "desc" },
         take: 1,
-        select: { disease: true, createdAt: true },
+        select: { disease: true, cause: true, symptoms: true, createdAt: true },
       },
     },
   });
