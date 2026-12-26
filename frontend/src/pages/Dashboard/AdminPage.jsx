@@ -378,16 +378,46 @@ function FeesPanel() {
 
 function AuditPanel() {
   const [logs, setLogs] = useState([]);
+  const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
+  const loadLogs = useCallback(() => {
     api
       .get("/admin/audit-logs")
       .then(({ data }) => setLogs(data.data))
       .catch((err) => toast.error(apiErrorMessage(err)));
   }, []);
 
+  useEffect(() => {
+    loadLogs();
+  }, [loadLogs]);
+
+  async function deleteAll() {
+    if (!window.confirm("Delete all audit logs? This cannot be undone.")) return;
+    setDeleting(true);
+    try {
+      await api.delete("/admin/audit-logs");
+      toast.success("Audit logs deleted");
+      loadLogs();
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <Card className="p-4">
+      <div className="flex justify-end mb-3">
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-destructive"
+          disabled={deleting || logs.length === 0}
+          onClick={deleteAll}
+        >
+          {deleting ? "Deleting…" : "Delete all"}
+        </Button>
+      </div>
       <table className="w-full text-sm">
         <thead className="text-left text-xs text-muted-foreground uppercase border-b">
           <tr><th className="py-2">When</th><th>User</th><th>Action</th><th>Entity</th></tr>

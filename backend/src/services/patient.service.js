@@ -4,7 +4,7 @@ const { getDayRange } = require("../utils/dateRange");
 
 const DOCTOR_SELECT = { select: { id: true, name: true, specialty: true } };
 
-async function listPatients({ conditionLevel, search, date }) {
+async function listPatients({ conditionLevel, search, date, page, limit, lite }) {
   const where = {};
   if (conditionLevel && conditionLevel !== "all") where.conditionLevel = conditionLevel;
   if (search) where.name = { contains: search };
@@ -13,14 +13,25 @@ async function listPatients({ conditionLevel, search, date }) {
     where.createdAt = { gte: start, lt: end };
   }
 
-  return prisma.patient.findMany({
-    where,
-    // Oldest first: a newly registered patient appears at the bottom of the
-    // list, below everyone already there, instead of jumping to the top.
-    orderBy: { createdAt: "asc" },
-    include: { assignedDoctor: DOCTOR_SELECT },
-  });
+  const include = { assignedDoctor: DOCTOR_SELECT };
+  const oldestFirst = [{ createdAt: "asc" }, { id: "asc" }];
+
+  if (lite) {
+    return prisma.patient.findMany({ where, orderBy: oldestFirst, select: { id: true, name: true, contact: true, ...include } });
+  }
+  if (!page) return prisma.patient.findMany({ where, orderBy: oldestFirst, include });
+
+  const size = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 100);
+  const number = Math.max(parseInt(page, 10) || 1, 1);
+  const [items, total, waiting, queue] = await Promise.all([
+    prisma.patient.findMany({ where, include, orderBy: [{ seenAt: "asc" }, ...oldestFirst], skip: (number - 1) * size, take: size }),
+    prisma.patient.count({ where }),
+    prisma.patient.count({ where: { ...where, seenAt: null } }),
+    prisma.patient.findMany({ where: { ...where, queuedAt: { not: null }, seenAt: null }, select: { id: true, queuedAt: true } }),
+  ]);
+  return { items, total, waiting, queue };
 }
+
 
 // One record per person: same phone (last 10 digits) and same name.
 

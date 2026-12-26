@@ -65,14 +65,16 @@ async function run() {
   const receptionToken = await login(RECEPTION_LOGIN);
   const receptionHeaders = { authorization: `Bearer ${receptionToken}` };
 
-  const patientsList = await autocannon({
-    url: `${BASE_URL}/api/patients`,
+    const patientsList = await autocannon({
+    url: `${BASE_URL}/api/patients?page=1&limit=50`,
     connections: CONNECTIONS,
     duration: DURATION,
     headers: receptionHeaders,
   });
-  summarize("GET /api/patients (authenticated read, Prisma query)", patientsList);
-
+  summarize("GET /api/patients?page=1&limit=50 (first page of 50)", patientsList);
+  
+  
+  
   const doctorToken = await login(DOCTOR_LOGIN);
   const doctorHeaders = { authorization: `Bearer ${doctorToken}` };
 
