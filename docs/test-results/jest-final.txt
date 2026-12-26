@@ -1,0 +1,180 @@
+﻿::ffff:127.0.0.1 - - [26/Dec/2026:16:26:14 +0000] "GET /api/health HTTP/1.1" 200 50 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:14 +0000] "POST /api/auth/register HTTP/1.1" 403 73 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:19 +0000] "POST /api/auth/register HTTP/1.1" 201 448 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:19 +0000] "POST /api/auth/register HTTP/1.1" 400 108 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:22 +0000] "POST /api/auth/login HTTP/1.1" 200 601 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:22 +0000] "POST /api/auth/register HTTP/1.1" 409 71 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:24 +0000] "POST /api/auth/login HTTP/1.1" 200 601 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:24 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:24 +0000] "GET /api/auth/me HTTP/1.1" 401 61 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:27 +0000] "POST /api/auth/login HTTP/1.1" 200 575 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:27 +0000] "GET /api/auth/me HTTP/1.1" 200 221 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:27 +0000] "GET /api/patients HTTP/1.1" 401 61 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:28 +0000] "POST /api/patients HTTP/1.1" 403 79 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:29 +0000] "POST /api/patients HTTP/1.1" 201 332 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:33 +0000] "POST /api/patients HTTP/1.1" 201 334 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:33 +0000] "DELETE /api/patients/cmy4mta1b000gekk42rsosklx HTTP/1.1" 403 79 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:35 +0000] "POST /api/auth/login HTTP/1.1" 200 570 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:38 +0000] "DELETE /api/patients/cmy4mta1b000gekk42rsosklx HTTP/1.1" 204 - "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:38 +0000] "POST /api/patients HTTP/1.1" 400 96 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:39 +0000] "POST /api/patients HTTP/1.1" 201 331 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:42 +0000] "POST /api/patients/fees HTTP/1.1" 201 261 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:42 +0000] "PATCH /api/patients/some-id/queue HTTP/1.1" 401 61 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:43 +0000] "POST /api/patients HTTP/1.1" 201 442 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:43 +0000] "PATCH /api/patients/cmy4mti7t000xekk4bnbqj2kv/queue HTTP/1.1" 400 123 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:43 +0000] "PATCH /api/patients/does-not-exist/queue HTTP/1.1" 404 47 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:45 +0000] "POST /api/patients HTTP/1.1" 201 437 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:48 +0000] "PATCH /api/patients/cmy4mtjhc0011ekk4tdqemdk0/queue HTTP/1.1" 200 459 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:48 +0000] "GET /api/doctor/queue HTTP/1.1" 200 237 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:49 +0000] "POST /api/patients HTTP/1.1" 201 441 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:52 +0000] "PATCH /api/patients/cmy4mtn220017ekk43prt5tf3/queue HTTP/1.1" 200 463 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:55 +0000] "POST /api/auth/login HTTP/1.1" 200 575 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:56 +0000] "PATCH /api/patients/cmy4mtn220017ekk43prt5tf3/queue HTTP/1.1" 403 67 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:57 +0000] "POST /api/patients HTTP/1.1" 201 439 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:26:59 +0000] "PATCH /api/patients/cmy4mtsux001gekk4zge9rb0u/queue HTTP/1.1" 200 461 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:02 +0000] "PATCH /api/patients/cmy4mtsux001gekk4zge9rb0u/queue HTTP/1.1" 200 439 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "GET /api/doctor/queue HTTP/1.1" 200 453 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 429 42 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:03 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:04 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:04 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:04 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:04 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:04 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+::ffff:127.0.0.1 - - [26/Dec/2026:16:27:05 +0000] "POST /api/auth/login HTTP/1.1" 401 55 "-" "-"
+node.exe : PASS tests/api.test.js (62.479 s)
+At C:\Program Files\nodejs\npx.ps1:29 char:3
++   & $NODE_EXE $NPX_CLI_JS $args
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (PASS tests/api.test.js (62.479 s):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  Health check
+    ΓêÜ GET /api/health returns 200 and uptime (28 ms)
+  Auth: register & login
+    ΓêÜ signup is closed by default (59 ms)
+    ΓêÜ when enabled, signup never grants the requested role (4912 ms)
+    ΓêÜ rejects registration with an invalid email (Zod validation) (9 ms)
+    ΓêÜ rejects a duplicate email on register (3114 ms)
+    ΓêÜ logs in with correct credentials (1358 ms)
+    ΓêÜ rejects login with wrong password (551 ms)
+    ΓêÜ GET /api/auth/me requires a valid token (7 ms)
+    ΓêÜ GET /api/auth/me returns the caller's profile when authenticated (3328 ms)
+  RBAC: patient routes
+    ΓêÜ unauthenticated request to /api/patients is rejected (10 ms)
+    ΓêÜ DOCTOR cannot create a patient (RECEPTIONIST/ADMIN only) (26 ms)
+    ΓêÜ RECEPTIONIST can create a patient (1793 ms)
+    ΓêÜ only ADMIN can delete a patient (8485 ms)
+    ΓêÜ rejects patient creation with missing required fields (20 ms)
+  Fees
+    ΓêÜ RECEPTIONIST can record a fee against a patient (3865 ms)
+  Queue workflow (send-to-doctor FIFO)
+    ΓêÜ unauthenticated request to PATCH /api/patients/:id/queue is rejected (10 ms)
+    ΓêÜ rejects a non-boolean 'queued' value (Zod validation) (1435 ms)
+    ΓêÜ returns 404 when queuing a patient id that doesn't exist (215 ms)
+    ΓêÜ RECEPTIONIST sending a patient to the doctor stamps queuedAt and surfaces them in the doctor's queue (4615 ms)
+    ΓêÜ a DOCTOR cannot dequeue a patient who isn't assigned to them (7554 ms)
+    ΓêÜ the assigned DOCTOR can dequeue their own patient, removing them from the queue (7046 ms)
+  Rate limiting
+    ΓêÜ auth rate limiter blocks after repeated bad login attempts (2365 ms)
+
+------------------------|---------|----------|---------|---------|-------------------------------------------------------------------------------------
+File                    | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s                                                                   
+------------------------|---------|----------|---------|---------|-------------------------------------------------------------------------------------
+All files               |   57.34 |    30.36 |   34.96 |   60.42 |                                                                                     
+ src                    |     100 |       50 |     100 |     100 |                                                                                     
+  app.js                |     100 |       50 |     100 |     100 | 30                                                                                  
+ src/config             |    92.3 |    53.33 |     100 |    92.3 |                                                                                     
+  db.js                 |     100 |    66.66 |     100 |     100 | 10-13                                                                               
+  env.js                |   85.71 |       50 |     100 |   85.71 | 6                                                                                   
+ src/controllers        |   58.13 |       50 |   24.24 |   58.13 |                                                                                     
+  admin.controller.js   |      50 |        0 |       0 |      50 | 7-8,12-13,17-19,23-24                                                               
+  auth.controller.js    |      76 |      100 |      50 |      76 | 24-25,29-30,34-35                                                                   
+  doctor.controller.js  |    41.5 |      100 |    6.66 |    41.5 | 12-13,17-18,22-23,27-29,33-34,38-39,43-44,48-49,53-54,58-59,63-64,68-69,73-74,81-84 
+  patient.controller.js |   75.75 |      100 |      50 |   75.75 | 7,18-20,41-42,52-53                                                                 
+ src/middleware         |   87.87 |    79.06 |   73.33 |   90.16 |                                                                                     
+  auth.js               |    90.9 |    92.85 |     100 |      95 | 22                                                                                  
+  errorHandler.js       |      75 |    56.25 |      50 |      75 | 4,13                                                                                
+  ownership.js          |   83.33 |      100 |   57.14 |   82.35 | 9-11                                                                                
+  role.js               |    87.5 |       75 |     100 |     100 | 6                                                                                   
+  validate.js           |     100 |      100 |     100 |     100 |                                                                                     
+ src/routes             |   69.17 |        0 |   14.28 |   71.73 |                                                                                     
+  admin.routes.js       |   39.65 |        0 |       0 |   41.81 | 23,28-40,44-57,61-64,68-72                                                          
+  appointment.routes.js |   83.33 |      100 |       0 |   83.33 | 18-22                                                                               
+  auth.routes.js        |     100 |      100 |     100 |     100 |                                                                                     
+  doctor.routes.js      |   79.48 |        0 |      20 |   85.71 | 20-23,26                                                                            
+  patient.routes.js     |     100 |      100 |     100 |     100 |                                                                                     
+ src/services           |    30.6 |    17.27 |   21.42 |   33.61 |                                                                                     
+  admin.service.js      |      30 |        0 |       0 |   33.33 | 5-30                                                                                
+  ai.service.js         |    7.14 |        0 |       0 |    8.51 | 7-85,110-152                                                                        
+  audit.service.js      |   66.66 |    66.66 |      50 |   66.66 | 10-15                                                                               
+  auth.service.js       |   48.57 |    40.74 |   33.33 |      50 | 13-18,74-140                                                                        
+  doctor.service.js     |    9.72 |        0 |    6.25 |   11.86 | 25-55,65-194                                                                        
+  patient.service.js    |   50.74 |    35.71 |   53.84 |   56.14 | 8-32,50-51,67,70,99-102,121,138,162                                                 
+ src/utils              |   67.53 |    39.39 |   65.21 |      70 |                                                                                     
+  ApiError.js           |     100 |      100 |     100 |     100 |                                                                                     
+  asyncHandler.js       |     100 |      100 |     100 |     100 |                                                                                     
+  dateRange.js          |    64.7 |    33.33 |     100 |   68.75 | 25-29                                                                               
+  hashPassword.js       |     100 |      100 |     100 |     100 |                                                                                     
+  jwt.js                |     100 |      100 |     100 |     100 |                                                                                     
+  live.js               |   43.75 |      100 |      40 |   46.15 | 5-11                                                                                
+  lock.js               |     100 |      100 |   66.66 |     100 |                                                                                     
+  mailer.js             |   30.76 |        0 |       0 |   33.33 | 10-57                                                                               
+  response.js           |      80 |       25 |      75 |      80 | 14                                                                                  
+ src/validations        |     100 |      100 |     100 |     100 |                                                                                     
+  auth.validation.js    |     100 |      100 |     100 |     100 |                                                                                     
+  doctor.validation.js  |     100 |      100 |     100 |     100 |                                                                                     
+  patient.validation.js |     100 |      100 |     100 |     100 |                                                                                     
+------------------------|---------|----------|---------|---------|-------------------------------------------------------------------------------------
+Test Suites: 1 passed, 1 total
+Tests:       22 passed, 22 total
+Snapshots:   0 total
+Time:        64.233 s
+Ran all test suites matching /tests\\api.test.js/i.
