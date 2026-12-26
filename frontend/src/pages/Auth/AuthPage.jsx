@@ -159,8 +159,8 @@ export default function AuthPage() {
         <div className="space-y-4">
           <h1 className="text-4xl font-semibold leading-tight">Care coordination, simplified.</h1>
           <p className="text-primary-foreground/80 max-w-md">
-            Receptionists route patients, doctors treat with AI-assisted prescriptions, and admins oversee the
-            whole hospital — from one calm dashboard.
+            Receptionists route patients and doctors treat with AI-assisted prescriptions — all from one calm
+            dashboard.
           </p>
         </div>
         <p className="text-xs text-primary-foreground/60">© {new Date().getFullYear()} MediDesk</p>
