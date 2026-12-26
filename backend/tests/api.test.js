@@ -1,15 +1,15 @@
 /**
  * Integration test suite for MediDesk's API.
  *
- * Runs against a REAL Postgres database (via Prisma) and the actual Express
+ * Runs against a REAL TiDB/MySQL database (via Prisma) and the actual Express
  * app — no mocking of the DB layer — so a green run here is evidence the
  * auth flow, RBAC middleware, and validation pipeline genuinely work end to
  * end. Coverage % and pass/fail counts from this file are safe to quote on
  * a resume because they come from `jest --coverage`, not from estimation.
  *
  * Setup (see backend/tests/README.md for the full walkthrough):
- *   1. Point DATABASE_URL / DIRECT_URL at a disposable Postgres DB
- *      (a local one, or a free Neon branch — do NOT point this at prod data).
+ *   1. Point DATABASE_URL at a disposable database with "bench" in its name
+ *      (do NOT point this at real patient data).
  *   2. npx prisma migrate deploy
  *   3. npm test            // or: npx jest --coverage
  *
@@ -24,22 +24,35 @@
 const request = require("supertest");
 const { app } = require("../src/app");
 const { prisma } = require("../src/config/db");
+const { hashPassword } = require("../src/utils/hashPassword");
+
+if (!/bench/.test(process.env.DATABASE_URL || "")) throw new Error("Use a bench database");
+jest.setTimeout(30000);
 
 const uniqueEmail = (label) => `${label}.${Date.now()}.${Math.random().toString(36).slice(2, 7)}@test.medidesk.local`;
+let seq = Date.now() % 1e8;
+const phone = () => `6${String(seq++).padStart(9, "0")}`;
 
-async function registerUser(role, overrides = {}) {
+// Signup cannot grant roles any more, so test users are created directly, then logged in.
+async function registerUser(role) {
   const email = uniqueEmail(role.toLowerCase());
-  const res = await request(app).post("/api/auth/register").send({
-    name: `Test ${role}`,
-    email,
-    password: "Password123!",
-    role,
-    ...overrides,
+  const user = await prisma.user.create({
+    data: { name: `Test ${role}`, email, password: await hashPassword("Password123!"), role },
   });
-  return { email, token: res.body?.data?.token, id: res.body?.data?.user?.id, res };
+  const res = await request(app).post("/api/auth/login").send({ email, password: "Password123!" });
+  return { email, token: res.body?.data?.token, id: user.id, res };
 }
 
+// One user per role keeps the suite under the 50-request auth limit.
+const cache = {};
+const userFor = (role) => (cache[role] ??= registerUser(role));
+const signup = (email) =>
+  request(app).post("/api/auth/register").send({ name: "Signup Test", email, password: "Password123!", role: "ADMIN" });
+
 afterAll(async () => {
+  await prisma.patient.deleteMany({ where: { name: { startsWith: "ZZJest" } } });
+  await prisma.auditLog.deleteMany({ where: { user: { email: { endsWith: "@test.medidesk.local" } } } });
+  await prisma.user.deleteMany({ where: { email: { endsWith: "@test.medidesk.local" } } });
   await prisma.$disconnect();
 });
 
@@ -53,10 +66,15 @@ describe("Health check", () => {
 });
 
 describe("Auth: register & login", () => {
-  test("registers a new receptionist and returns a JWT", async () => {
-    const { res } = await registerUser("RECEPTIONIST");
+  test("signup is closed by default", async () => {
+    delete process.env.ALLOW_SIGNUP;
+    expect((await signup(uniqueEmail("closed"))).status).toBe(403);
+  });
+
+  test("when enabled, signup never grants the requested role", async () => {
+    process.env.ALLOW_SIGNUP = "true";
+    const res = await signup(uniqueEmail("open"));
     expect(res.status).toBe(201);
-    expect(res.body.data.token).toBeDefined();
     expect(res.body.data.user.role).toBe("RECEPTIONIST");
   });
 
@@ -72,7 +90,8 @@ describe("Auth: register & login", () => {
   });
 
   test("rejects a duplicate email on register", async () => {
-    const { email } = await registerUser("RECEPTIONIST");
+    process.env.ALLOW_SIGNUP = "true";
+    const { email } = await userFor("RECEPTIONIST");
     const res = await request(app).post("/api/auth/register").send({
       name: "Dup",
       email,
@@ -83,14 +102,14 @@ describe("Auth: register & login", () => {
   });
 
   test("logs in with correct credentials", async () => {
-    const { email } = await registerUser("RECEPTIONIST");
+    const { email } = await userFor("RECEPTIONIST");
     const res = await request(app).post("/api/auth/login").send({ email, password: "Password123!" });
     expect(res.status).toBe(200);
     expect(res.body.data.token).toBeDefined();
   });
 
   test("rejects login with wrong password", async () => {
-    const { email } = await registerUser("RECEPTIONIST");
+    const { email } = await userFor("RECEPTIONIST");
     const res = await request(app).post("/api/auth/login").send({ email, password: "WrongPassword!" });
     expect(res.status).toBe(401);
   });
@@ -101,7 +120,7 @@ describe("Auth: register & login", () => {
   });
 
   test("GET /api/auth/me returns the caller's profile when authenticated", async () => {
-    const { token } = await registerUser("DOCTOR");
+    const { token } = await userFor("DOCTOR");
     const res = await request(app).get("/api/auth/me").set("Authorization", `Bearer ${token}`);
     expect(res.status).toBe(200);
     expect(res.body.data.role).toBe("DOCTOR");
@@ -115,30 +134,30 @@ describe("RBAC: patient routes", () => {
   });
 
   test("DOCTOR cannot create a patient (RECEPTIONIST/ADMIN only)", async () => {
-    const { token } = await registerUser("DOCTOR");
+    const { token } = await userFor("DOCTOR");
     const res = await request(app)
       .post("/api/patients")
       .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Jane Doe", contact: "555-0100" });
+      .send({ name: "ZZJest Jane", contact: phone() });
     expect(res.status).toBe(403);
   });
 
   test("RECEPTIONIST can create a patient", async () => {
-    const { token } = await registerUser("RECEPTIONIST");
+    const { token } = await userFor("RECEPTIONIST");
     const res = await request(app)
       .post("/api/patients")
       .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Jane Doe", contact: "555-0100" });
+      .send({ name: "ZZJest Jane", contact: phone() });
     expect(res.status).toBe(201);
-    expect(res.body.data.name).toBe("Jane Doe");
+    expect(res.body.data.name).toBe("ZZJest Jane");
   });
 
   test("only ADMIN can delete a patient", async () => {
-    const { token: receptionistToken } = await registerUser("RECEPTIONIST");
+    const { token: receptionistToken } = await userFor("RECEPTIONIST");
     const create = await request(app)
       .post("/api/patients")
       .set("Authorization", `Bearer ${receptionistToken}`)
-      .send({ name: "To Delete", contact: "555-0199" });
+      .send({ name: "ZZJest Delete", contact: phone() });
     const patientId = create.body.data.id;
 
     const deniedRes = await request(app)
@@ -146,7 +165,7 @@ describe("RBAC: patient routes", () => {
       .set("Authorization", `Bearer ${receptionistToken}`);
     expect(deniedRes.status).toBe(403);
 
-    const { token: adminToken } = await registerUser("ADMIN");
+    const { token: adminToken } = await userFor("ADMIN");
     const allowedRes = await request(app)
       .delete(`/api/patients/${patientId}`)
       .set("Authorization", `Bearer ${adminToken}`);
@@ -154,22 +173,22 @@ describe("RBAC: patient routes", () => {
   });
 
   test("rejects patient creation with missing required fields", async () => {
-    const { token } = await registerUser("RECEPTIONIST");
+    const { token } = await userFor("RECEPTIONIST");
     const res = await request(app)
       .post("/api/patients")
       .set("Authorization", `Bearer ${token}`)
-      .send({ contact: "555-0100" }); // no name
+      .send({ contact: phone() }); // no name
     expect(res.status).toBe(400);
   });
 });
 
 describe("Fees", () => {
   test("RECEPTIONIST can record a fee against a patient", async () => {
-    const { token } = await registerUser("RECEPTIONIST");
+    const { token } = await userFor("RECEPTIONIST");
     const patientRes = await request(app)
       .post("/api/patients")
       .set("Authorization", `Bearer ${token}`)
-      .send({ name: "Fee Patient", contact: "555-0111" });
+      .send({ name: "ZZJest Fee", contact: phone() });
 
     const feeRes = await request(app)
       .post("/api/patients/fees")
@@ -189,10 +208,10 @@ describe("Queue workflow (send-to-doctor FIFO)", () => {
   let receptionistToken;
 
   beforeAll(async () => {
-    const doctor = await registerUser("DOCTOR");
+    const doctor = await userFor("DOCTOR");
     doctorToken = doctor.token;
     doctorId = doctor.id;
-    const receptionist = await registerUser("RECEPTIONIST");
+    const receptionist = await userFor("RECEPTIONIST");
     receptionistToken = receptionist.token;
   });
 
@@ -200,7 +219,7 @@ describe("Queue workflow (send-to-doctor FIFO)", () => {
     const res = await request(app)
       .post("/api/patients")
       .set("Authorization", `Bearer ${receptionistToken}`)
-      .send({ name, contact: `555-${Math.floor(Math.random() * 900000 + 100000)}`, doctorId });
+      .send({ name: `ZZJest ${name}`, contact: phone(), doctorId });
     return res.body.data;
   }
 

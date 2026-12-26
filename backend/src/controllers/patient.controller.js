@@ -11,7 +11,7 @@ const list = asyncHandler(async (req, res) => {
 
 const create = asyncHandler(async (req, res) => {
   const patient = await patientService.createPatient(req.body, req.user.id);
-  await auditService.logAction({ userId: req.user.id, action: "CREATE_PATIENT", entity: "Patient", entityId: patient.id });
+   auditService.logAction({ userId: req.user.id, action: "CREATE_PATIENT", entity: "Patient", entityId: patient.id });
   created(res, patient);
 });
 

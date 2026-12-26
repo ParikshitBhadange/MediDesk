@@ -12,6 +12,7 @@
  * creating them).
  */
 
+require("dotenv").config();
 const { PrismaClient } = require("@prisma/client");
 
 const prisma = new PrismaClient();
@@ -24,6 +25,8 @@ const PATIENT_COUNT = Number(process.env.PATIENT_COUNT || 2000);
 const QUEUED_COUNT = Number(process.env.QUEUED_COUNT || 100);
 
 async function main() {
+  if (!/bench/.test(process.env.DATABASE_URL || "")) throw new Error("Use a bench database");
+
   const doctor = await prisma.user.findUnique({ where: { email: "doctor@medidesk.com" } });
   const receptionist = await prisma.user.findUnique({ where: { email: "reception@medidesk.com" } });
 
@@ -39,7 +42,7 @@ async function main() {
     for (let i = existingPatients; i < PATIENT_COUNT; i += batchSize) {
       const batch = Array.from({ length: Math.min(batchSize, PATIENT_COUNT - i) }, (_, j) => ({
         name: `Load Test Patient ${i + j}`,
-        contact: `555-${String((i + j) % 10000).padStart(4, "0")}`,
+        contact: String(8000000000 + i + j),
         conditionLevel: levels[(i + j) % levels.length],
         createdById: receptionist.id,
         doctorId: doctor.id,
