@@ -26,13 +26,23 @@ async function listPatients({ conditionLevel, search, date }) {
 
 const { withLock } = require("../utils/lock");
 
+const inFlight = new Map();
+
 function createPatient(data, createdById) {
   const phone = (data.contact || "").replace(/\D/g, "").slice(-10);
   const name = data.name.trim().replace(/\s+/g, " ").toLowerCase();
-  return withLock(`patient:${phone}:${name}`, () => saveRegistration(data, createdById)).catch((err) => {
-    if (err.code === "P2003") throw new ApiError(400, "Selected doctor does not exist");
-    throw err;
-  });
+  const same = JSON.stringify([phone, name, data, createdById]);
+
+  if (!inFlight.has(same)) {
+    const job = withLock(`patient:${phone}:${name}`, () => saveRegistration(data, createdById))
+      .catch((err) => {
+        if (err.code === "P2003") throw new ApiError(400, "Selected doctor does not exist");
+        throw err;
+      })
+      .finally(() => inFlight.delete(same));
+    inFlight.set(same, job);
+  }
+  return inFlight.get(same);
 }
 
 
