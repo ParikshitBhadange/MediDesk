@@ -34,30 +34,33 @@ function Home() {
 
 export default function App() {
   return (
-    <Suspense fallback={<RouteFallback />}>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/auth" element={<AuthPage />} />
+<Suspense fallback={<RouteFallback />}>
+  <Routes>
+    <Route path="/" element={<Home />} />
+      <Route path="/auth" element={<AuthPage />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route element={<AuthenticatedLayout />}>
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route element={<ProtectedRoute roles={["RECEPTIONIST", "ADMIN"]} />}>
-              <Route path="/receptionist" element={<ReceptionistPage />} />
-            </Route>
-            <Route element={<ProtectedRoute roles={["DOCTOR", "ADMIN"]} />}>
-              <Route path="/doctor" element={<DoctorPage />} />
-              <Route path="/doctor/search" element={<DoctorPatientSearch />} />
-              <Route path="/doctor/search/:patientId" element={<DoctorPatientDetail />} />
-            </Route>
-            <Route element={<ProtectedRoute roles={["ADMIN"]} />}>
-              <Route path="/admin" element={<AdminPage />} />
-            </Route>
-          </Route>
+       <Route element={<AuthenticatedLayout />}>
+        <Route path="/dashboard" element={<DashboardPage />} />
+
+        <Route element={<ProtectedRoute roles={["RECEPTIONIST"]} />}>
+          <Route path="/receptionist" element={<ReceptionistPage />} />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Suspense>
+        <Route element={<ProtectedRoute roles={["DOCTOR"]} />}>
+          <Route path="/doctor" element={<DoctorPage />} />
+          <Route path="/doctor/search" element={<DoctorPatientSearch />} />
+          <Route path="/doctor/search/:patientId" element={<DoctorPatientDetail />} />
+        </Route>
+
+        <Route element={<ProtectedRoute roles={["ADMIN"]} />}>
+          <Route path="/admin" element={<AdminPage />} />
+        </Route>
+      </Route>
+     </Route>
+
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </Routes>
+</Suspense>
   );
 }

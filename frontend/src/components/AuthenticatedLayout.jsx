@@ -21,9 +21,9 @@ export default function AuthenticatedLayout() {
   // whole purpose is looking up patients OUTSIDE today's queue.
   const navItems = [
     { to: "/dashboard", label: "Overview", icon: LayoutDashboard, show: true },
-    { to: "/receptionist", label: "Reception", icon: Users, show: user.role === "RECEPTIONIST" || user.role === "ADMIN" },
-    { to: "/doctor", label: "Doctor", icon: Stethoscope, show: user.role === "DOCTOR" || user.role === "ADMIN" },
-    { to: "/doctor/search", label: "Search patients", icon: Search, show: user.role === "DOCTOR" || user.role === "ADMIN" },
+    { to: "/receptionist", label: "Reception", icon: Users, show: user.role === "RECEPTIONIST" },
+    { to: "/doctor", label: "Doctor", icon: Stethoscope, show: user.role === "DOCTOR" },
+    { to: "/doctor/search", label: "Search patients", icon: Search, show: user.role === "DOCTOR" },
     { to: "/admin", label: "Admin", icon: Shield, show: user.role === "ADMIN" },
   ];
 
