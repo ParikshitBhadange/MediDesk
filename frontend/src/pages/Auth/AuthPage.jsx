@@ -235,7 +235,6 @@ export default function AuthPage() {
                   <SelectContent>
                     <SelectItem value="RECEPTIONIST">Receptionist</SelectItem>
                     <SelectItem value="DOCTOR">Doctor</SelectItem>
-                    <SelectItem value="ADMIN">Admin</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
