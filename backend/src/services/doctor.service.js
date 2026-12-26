@@ -58,7 +58,14 @@ async function getPrescriptionItems(consultationId) {
   });
 }
 
-async function addPrescriptionItem(consultationId, patientId, doctorId, item) {
+
+const { withLock } = require("../utils/lock");
+
+function addPrescriptionItem(consultationId, patientId, doctorId, item) {
+  return withLock(`rx:${consultationId}`, () => saveItem(consultationId, patientId, doctorId, item));
+}
+
+async function saveItem(consultationId, patientId, doctorId, item) {
   let prescription = await prisma.prescription.findFirst({ where: { consultationId } });
   if (!prescription) {
     prescription = await prisma.prescription.create({

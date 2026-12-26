@@ -30,7 +30,7 @@ function summarize(label, result) {
   console.log(`\n=== ${label} ===`);
   console.log(`  requests/sec (avg): ${requests.average}`);
   console.log(`  requests/sec (min/max): ${requests.min} / ${requests.max}`);
-  console.log(`  latency ms  p50/p95/p99: ${latency.p50} / ${latency.p97_5} / ${latency.p99}`);
+  console.log(`  latency ms  p50/p97.5/p99: ${latency.p50} / ${latency.p97_5} / ${latency.p99}`);
   console.log(`  latency ms  avg/max: ${latency.average} / ${latency.max}`);
   console.log(`  throughput (bytes/sec avg): ${throughput.average}`);
   console.log(`  errors: ${errors}  timeouts: ${timeouts}  non-2xx: ${non2xx}`);
@@ -90,9 +90,10 @@ async function run() {
     connections: CONNECTIONS,
     duration: DURATION,
     headers: { ...receptionHeaders, "content-type": "application/json" },
-    body: JSON.stringify({ name: "Load Test Patient", contact: "555-0000" }),
+    // Same person each time, so this measures the revisit (update) path
+    body: JSON.stringify({ name: "Load Test Patient", contact: "8999999999" }),
   });
-  summarize("POST /api/patients (authenticated write, Zod validation + DB insert)", createPatient);
+  summarize("POST /api/patients (authenticated write, Zod validation + revisit update)", createPatient);
 
   console.log("\nDone. Paste the numbers above into your resume notes — these are your real results.");
 }

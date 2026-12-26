@@ -23,7 +23,20 @@ async function listPatients({ conditionLevel, search, date }) {
 }
 
 // One record per person: same phone (last 10 digits) and same name.
-async function createPatient(data, createdById) {
+
+const { withLock } = require("../utils/lock");
+
+function createPatient(data, createdById) {
+  const phone = (data.contact || "").replace(/\D/g, "").slice(-10);
+  const name = data.name.trim().replace(/\s+/g, " ").toLowerCase();
+  return withLock(`patient:${phone}:${name}`, () => saveRegistration(data, createdById)).catch((err) => {
+    if (err.code === "P2003") throw new ApiError(400, "Selected doctor does not exist");
+    throw err;
+  });
+}
+
+
+async function saveRegistration(data, createdById) {
   const name = data.name.trim().replace(/\s+/g, " ");
   const contact = (data.contact || "").replace(/\D/g, "").slice(-10);
   if (contact.length !== 10) throw new ApiError(400, "A 10-digit phone number is required");
