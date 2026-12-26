@@ -219,7 +219,7 @@ export default function ReceptionistPage() {
             <h2 className="font-medium mb-4 flex items-center gap-2"><Plus className="h-4 w-4" /> New patient</h2>
             <div className="grid md:grid-cols-2 gap-4">
               <div><Label>Name</Label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" /></div>
-              <div><Label>Contact</Label><Input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Phone or email" /></div>
+              <div><Label>Contact</Label><Input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Phone number" /></div>
               <div className="md:col-span-2">
                 <Label>Description</Label>
                 <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Chief complaint" />
