@@ -4,14 +4,13 @@ const { asyncHandler } = require("../utils/asyncHandler");
 const { ok, created, noContent } = require("../utils/response");
 
 const list = asyncHandler(async (req, res) => {
-  const { conditionLevel, search, date } = req.query;
-  const patients = await patientService.listPatients({ conditionLevel, search, date });
-  ok(res, patients);
+  ok(res, await patientService.listPatients(req.query));
 });
 
 const create = asyncHandler(async (req, res) => {
   const patient = await patientService.createPatient(req.body, req.user.id);
-   auditService.logAction({ userId: req.user.id, action: "CREATE_PATIENT", entity: "Patient", entityId: patient.id });
+  // Not awaited on purpose: the response should not wait for the audit log
+  auditService.logAction({ userId: req.user.id, action: "CREATE_PATIENT", entity: "Patient", entityId: patient.id });
   created(res, patient);
 });
 

@@ -36,6 +36,8 @@ async function fetchDoctorsCached() {
 // 1-based position of a queued patient among everyone currently ticked
 // "sent to doctor", ordered by queuedAt (earliest tick = position #1) —
 // mirrors the FIFO order the backend's doctor queue uses.
+const PAGE_SIZE = 50;
+
 function queuePosition(patients, patientId) {
   const queued = patients
     .filter((p) => p.queuedAt && !p.seenAt)
@@ -49,7 +51,14 @@ export default function ReceptionistPage() {
   const [description, setDescription] = useState("");
   const [level, setLevel] = useState("LOW");
   const [doctorId, setDoctorId] = useState("");
-  const [dateFilter, setDateFilter] = useState(todayInIST());
+  const [dateFilter, setDate] = useState(todayInIST());
+  const [page, setPage] = useState(1);
+  const [info, setInfo] = useState({ total: 0, queue: [] });
+  const latestRequest = useRef(0);
+  const setDateFilter = (value) => {
+    setDate(value);
+    setPage(1);
+  };
   const [doctors, setDoctors] = useState([]);
   const [patients, setPatients] = useState([]);
   // Only the very first fetch shows the full "Loading…" table state.
@@ -73,10 +82,17 @@ export default function ReceptionistPage() {
   const loadPatients = useCallback(async () => {
     if (hasLoadedOnce.current) setRefreshing(true);
     try {
-      const params = {};
+      const request = ++latestRequest.current;
+      const params = { page, limit: PAGE_SIZE };
       if (dateFilter) params.date = dateFilter;
       const { data } = await api.get("/patients", { params });
-      setPatients(data.data);
+      if (request !== latestRequest.current) return; // an older page arrived late
+      const { items, ...rest } = data.data;
+      setPatients(items);
+      setInfo(rest);
+      const last = Math.max(1, Math.ceil(rest.total / PAGE_SIZE));
+      if (page > last) setPage(last);
+      return rest;
     } catch (err) {
       toast.error(apiErrorMessage(err));
     } finally {
@@ -84,7 +100,7 @@ export default function ReceptionistPage() {
       setInitialLoading(false);
       setRefreshing(false);
     }
-  }, [dateFilter]);
+  }, [dateFilter, page]);
 
   useEffect(() => {
     loadPatients();
@@ -93,12 +109,6 @@ export default function ReceptionistPage() {
   const latestLoad = useRef(loadPatients);
   latestLoad.current = loadPatients;
   useLive(() => latestLoad.current());
-
-  useEffect(() => {
-    if (selectedPatientId && !patients.some((p) => p.id === selectedPatientId)) {
-      setSelectedPatientId("");
-    }
-  }, [patients, selectedPatientId]);
 
   async function addPatient() {
     if (!name.trim()) return toast.error("Name required");
@@ -117,7 +127,9 @@ export default function ReceptionistPage() {
       setDescription("");
       setLevel("LOW");
       setDoctorId("");
-      loadPatients();
+      // Jump to the page where the new patient appears
+      const fresh = await loadPatients();
+      if (fresh) setPage(Math.max(1, Math.ceil(fresh.waiting / PAGE_SIZE)));
     } catch (err) {
       toast.error(apiErrorMessage(err));
     } finally {
@@ -144,17 +156,31 @@ export default function ReceptionistPage() {
     }
   }
 
-  const filteredRows = useMemo(
-    () =>
-      patients.map((p) => [
-        p.name,
-        p.contact ?? "-",
-        p.assignedDoctor?.name ?? "Unassigned",
-        p.conditionLevel,
-        new Date(p.createdAt).toLocaleString(),
-      ]),
-    [patients],
-  );
+  // Exports include every matching patient, not only the page on screen.
+  async function fetchAll() {
+    const { data } = await api.get("/patients", { params: dateFilter ? { date: dateFilter } : {} });
+    return data.data;
+  }
+
+  async function exportPatients(type) {
+    try {
+      const all = await fetchAll();
+      const rows = all.map((p) => ({
+        Name: p.name,
+        Contact: p.contact ?? "-",
+        Doctor: p.assignedDoctor?.name ?? "Unassigned",
+        Condition: p.conditionLevel,
+        Registered: new Date(p.createdAt).toLocaleString(),
+      }));
+      if (type === "pdf") exportToPDF("Patients", ["Name", "Contact", "Doctor", "Condition", "Registered"], rows.map(Object.values));
+      else exportToExcel("patients", "Patients", rows);
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    }
+  }
+
+  // Queue numbers must count patients on other pages too.
+  const queueList = [...info.queue.filter((q) => !patients.some((p) => p.id === q.id)), ...patients];
 
   return (
     <div className="p-6 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
@@ -173,26 +199,14 @@ export default function ReceptionistPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => exportToPDF("Patients", ["Name", "Contact", "Doctor", "Condition", "Registered"], filteredRows)}
+            onClick={() => exportPatients("pdf")}
           >
             <FileDown className="h-4 w-4 mr-1.5" /> PDF
           </Button>
           <Button
             variant="outline"
             size="sm"
-            onClick={() =>
-              exportToExcel(
-                "patients",
-                "Patients",
-                patients.map((p) => ({
-                  Name: p.name,
-                  Contact: p.contact,
-                  Doctor: p.assignedDoctor?.name ?? "",
-                  Condition: p.conditionLevel,
-                  Registered: new Date(p.createdAt).toLocaleString(),
-                })),
-              )
-            }
+            onClick={() => exportPatients("excel")}
           >
             <FileSpreadsheet className="h-4 w-4 mr-1.5" /> Excel
           </Button>
@@ -252,7 +266,7 @@ export default function ReceptionistPage() {
               </h2>
               <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                 {refreshing && <Loader2 className="h-3 w-3 animate-spin" />}
-                {patients.length} record(s)
+                {info.total} record(s)
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -301,7 +315,7 @@ export default function ReceptionistPage() {
                               aria-label={`Mark ${p.name} as sent to doctor`}
                             />
                             {p.queuedAt && (
-                              <Badge tone="accent">#{queuePosition(patients, p.id)}</Badge>
+                              <Badge tone="accent">#{queuePosition(queueList, p.id)}</Badge>
                             )}
                               </>
                             )}
@@ -313,9 +327,14 @@ export default function ReceptionistPage() {
                 </tbody>
               </table>
             </div>
+            <div className="flex items-center justify-end gap-2 pt-3 text-sm">
+              <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+              <span>Page {page} of {Math.max(1, Math.ceil(info.total / PAGE_SIZE))}</span>
+              <Button variant="outline" size="sm" disabled={page * PAGE_SIZE >= info.total} onClick={() => setPage(page + 1)}>Next</Button>
+            </div>
           </Card>
 
-          <FeesModule patients={patients} selectedPatientId={selectedPatientId} onSelectPatient={setSelectedPatientId} />
+          <FeesModule pagePatients={patients} date={dateFilter} selectedPatientId={selectedPatientId} onSelectPatient={setSelectedPatientId} />
         </div>
 
         <aside className="space-y-4">
@@ -329,7 +348,9 @@ export default function ReceptionistPage() {
   );
 }
 
-function FeesModule({ patients, selectedPatientId, onSelectPatient }) {
+function FeesModule({ pagePatients, date, selectedPatientId, onSelectPatient }) {
+  const [all, setAll] = useState([]);
+  const patients = all.length ? all : pagePatients;
   const [searchText, setSearchText] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [amount, setAmount] = useState("");
@@ -337,6 +358,20 @@ function FeesModule({ patients, selectedPatientId, onSelectPatient }) {
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const searchBoxRef = useRef(null);
+
+  // The fee search covers every patient; fetch a small version only when it is opened.
+  useEffect(() => {
+    if (!searchOpen) return;
+    api
+      .get("/patients", { params: { lite: 1, ...(date && { date }) } })
+      .then(({ data }) => setAll(data.data))
+      .catch((err) => toast.error(apiErrorMessage(err)));
+  }, [searchOpen, date]);
+
+  useEffect(() => {
+    setAll([]);
+    onSelectPatient("");
+  }, [date]);
 
   const selectedPatient = patients.find((p) => p.id === selectedPatientId) ?? null;
 
@@ -443,7 +478,7 @@ function FeesModule({ patients, selectedPatientId, onSelectPatient }) {
               {matches.length === 0 ? (
                 <div className="px-3 py-2 text-sm text-muted-foreground">No matching patients in this list</div>
               ) : (
-                matches.map((p) => (
+                matches.slice(0, 50).map((p) => (
                   <button
                     key={p.id}
                     type="button"
