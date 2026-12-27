@@ -20,7 +20,6 @@ const env = {
   aiModel: process.env.AI_MODEL || "gpt-4o-mini",
 
   brevoApiKey: process.env.BREVO_API_KEY || "",
-  resendApiKey: process.env.RESEND_API_KEY || "",
   mailFrom: process.env.MAIL_FROM || "medidesk.mgmt@gmail.com",
   mailReplyTo: process.env.MAIL_REPLY_TO || "",
 };
