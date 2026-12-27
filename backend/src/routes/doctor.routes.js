@@ -27,6 +27,9 @@ const validStatus = (req, _res, next) =>
 
 
 
+const doctorService = require("../services/doctor.service");
+const { logAction } = require("../services/audit.service");
+
 const router = Router();
 
 router.use(requireAuth, requireRole("DOCTOR", "ADMIN"));
@@ -47,5 +50,12 @@ router.delete("/items/:id", owns("item", param("id")), doctorController.removePr
 router.get("/meetings", doctorController.meetings);
 router.post("/meetings", owns("patient", (req) => req.body.patientId), doctorController.scheduleMeeting);
 router.patch("/meetings/:id/status", owns("meeting", param("id")), validStatus, doctorController.updateMeetingStatus);
+
+router.delete("/patients/:patientId", owns("patient", param("patientId")), asyncHandler(async (req, res) => {
+  const { patientId } = req.params;
+  await doctorService.deleteMyPatient(patientId, req.user.id, req.user.role);
+  await logAction({ userId: req.user.id, action: "DELETE_PATIENT", entity: "Patient", entityId: patientId });
+  res.status(204).end();
+}));
 
 module.exports = router;

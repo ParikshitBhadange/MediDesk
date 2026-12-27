@@ -1,3 +1,5 @@
+const aiService = require("./ai.service");
+const { normalizeName, normalizePhone, phoneVariants, samePerson } = require("../utils/normalize");
 const { prisma } = require("../config/db");
 const { ApiError } = require("../utils/ApiError");
 const { getDayRange } = require("../utils/dateRange");
@@ -31,7 +33,9 @@ async function getOrCreateTodayConsultation(patientId, doctorId, role) {
   const { start, end } = getDayRange();
 
   const existing = await prisma.consultation.findFirst({
-    where: { patientId, createdAt: { gte: start, lt: end } },
+    // Registering again starts a new visit (patient.createdAt is reset), so an earlier
+    // record from the same day stays in history and the new form opens empty.
+    where: { patientId, createdAt: { gte: patient.createdAt > start ? patient.createdAt : start, lt: end } },
     orderBy: { createdAt: "desc" },
   });
   if (existing) return existing;
@@ -116,7 +120,47 @@ async function getPreviousConsultations(patientId, doctorId, role) {
   });
 }
 
-async function searchMyPatients(doctorId, query, role) {
+// AI recap of this doctor's last 5 earlier visits. Returns null on a first visit.
+async function getRevisitSummary(patientId, doctorId) {
+  const patient = await prisma.patient.findUnique({ where: { id: patientId } });
+  if (!patient) throw new ApiError(404, "Patient not found");
+
+  // Older duplicate rows of the same person count as history too.
+  const ids = [patient.id];
+  const phone = normalizePhone(patient.contact);
+  if (phone.length === 10) {
+    const rows = await prisma.patient.findMany({ where: { contact: { in: phoneVariants(phone) } }, select: { id: true, name: true } });
+    for (const row of rows) if (row.id !== patient.id && samePerson(row.name, patient.name)) ids.push(row.id);
+  }
+
+  const filled = ["disease", "symptoms", "cause", "condition", "additionalNote"].map((field) => ({ [field]: { not: "" } }));
+  const consultations = await prisma.consultation.findMany({
+    where: {
+      patientId: { in: ids },
+      doctorId,
+      createdAt: { lt: patient.createdAt }, // today's visit is not history
+      OR: [...filled, { prescriptions: { some: { items: { some: {} } } } }],
+    },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: {
+      createdAt: true,
+      disease: true,
+      symptoms: true,
+      cause: true,
+      condition: true,
+      additionalNote: true,
+      prescriptions: {
+        select: { items: { orderBy: { sequence: "asc" }, select: { medicine: true, dosage: true, frequency: true, duration: true } } },
+      },
+    },
+  });
+  if (!consultations.length) return null;
+  return aiService.generatePatientSummary({ patient, consultations });
+}
+
+async function searchMyPatients(doctorId, query, role, page) {
+  const number = Math.max(parseInt(page, 10) || 1, 1);
   const q = (query || "").trim();
   const digits = q.replace(/\D/g, "");
   const consultationFilter = role === "ADMIN" ? {} : { doctorId };
@@ -136,8 +180,10 @@ async function searchMyPatients(doctorId, query, role) {
 
   return prisma.patient.findMany({
     where,
-    orderBy: { name: "asc" },
-    take: 50,
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    // One extra row tells the screen whether there is a next page
+    skip: (number - 1) * 10,
+    take: 11,
     select: {
       id: true,
       name: true,
@@ -154,6 +200,21 @@ async function searchMyPatients(doctorId, query, role) {
   });
 }
 
+// Permanently removes the patient with their visits, prescriptions, meetings and fees.
+async function deleteMyPatient(patientId, doctorId, role) {
+  if (role !== "ADMIN") {
+    const shared = await prisma.patient.findFirst({
+      where: {
+        id: patientId,
+        OR: [{ doctorId: { not: doctorId } }, { consultations: { some: { doctorId: { not: doctorId } } } }],
+      },
+      select: { id: true },
+    });
+    if (shared) throw new ApiError(403, "Another doctor also treats this patient. Ask an admin to delete the record.");
+  }
+  await prisma.patient.delete({ where: { id: patientId } });
+}
+
 async function getPatientForDoctor(patientId, doctorId, role) {
   const patient = await prisma.patient.findFirst({
     where: { id: patientId, ...treatedByCondition(doctorId, role) },
@@ -166,6 +227,8 @@ async function getPatientForDoctor(patientId, doctorId, role) {
 async function updatePatientBasics(patientId, data) {
   const patient = await prisma.patient.findUnique({ where: { id: patientId } });
   if (!patient) throw new ApiError(404, "Patient not found");
+  if (data.name) data.name = normalizeName(data.name);
+  if (data.contact) data.contact = normalizePhone(data.contact) || data.contact;
   return prisma.patient.update({ where: { id: patientId }, data });
 }
 
@@ -202,7 +265,9 @@ module.exports = {
   removePrescriptionItem,
   getPreviousConsultations,
   searchMyPatients,
+  getRevisitSummary,
   getPatientForDoctor,
+  deleteMyPatient,
   updatePatientBasics,
   listDoctorMeetings,
   scheduleMeeting,

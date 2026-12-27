@@ -2,7 +2,7 @@ import { clinicalText } from "@/lib/consultation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Search, Loader2, ChevronRight, ArrowLeft } from "lucide-react";
+import { Search, Loader2, ChevronRight, ArrowLeft, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -30,11 +30,13 @@ export default function DoctorPatientSearch() {
 
   const latestRequest = useRef(0);
 
-  const runSearch = useCallback(async (q) => {
+  const [page, setPage] = useState(1);
+
+  const runSearch = useCallback(async (q, pageNumber) => {
     const request = ++latestRequest.current;
     setLoading(true);
     try {
-      const { data } = await api.get("/doctor/patients/search", { params: q.trim() ? { query: q.trim() } : {} });
+      const { data } = await api.get("/doctor/patients/search", { params: { page: pageNumber, ...(q.trim() && { query: q.trim() }) } });
       if (request === latestRequest.current) setResults(data.data);
     } catch (err) {
       toast.error(apiErrorMessage(err));
@@ -44,8 +46,23 @@ export default function DoctorPatientSearch() {
   }, []);
 
   useEffect(() => {
-    runSearch(debouncedQuery);
-  }, [debouncedQuery, runSearch]);
+    runSearch(debouncedQuery, page);
+  }, [debouncedQuery, page, runSearch]);
+
+  const rows = results.slice(0, 10);
+
+  async function deletePatient(event, patient) {
+    event.stopPropagation(); // don't open the patient
+    if (!window.confirm(`Permanently delete ${patient.name}? All visits, prescriptions and fee records will be lost.`)) return;
+    try {
+      await api.delete(`/doctor/patients/${patient.id}`);
+      toast.success("Patient deleted");
+      if (rows.length === 1 && page > 1) setPage(page - 1);
+      else runSearch(debouncedQuery, page);
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    }
+  }
 
   return (
     <div className="p-6 lg:p-8 space-y-6 max-w-[1000px] mx-auto">
@@ -70,7 +87,10 @@ export default function DoctorPatientSearch() {
             className="pl-9"
             placeholder="Search by name, disease, or mobile number…"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
           />
         </div>
       </Card>
@@ -98,7 +118,7 @@ export default function DoctorPatientSearch() {
                   </td>
                 </tr>
               ) : (
-                results.map((p) => {
+                rows.map((p) => {
                   const lastConsult = p.consultations?.[0];
                   return (
                     <tr
@@ -113,13 +133,23 @@ export default function DoctorPatientSearch() {
                       <td className="px-4 text-muted-foreground">
                         {lastConsult ? new Date(lastConsult.createdAt).toLocaleDateString() : "—"}
                       </td>
-                      <td className="px-4 text-right"><ChevronRight className="h-4 w-4 text-muted-foreground inline" /></td>
+                      <td className="px-4 text-right whitespace-nowrap">
+                        <Button size="icon" variant="ghost" title="Delete patient" aria-label={`Delete ${p.name}`} onClick={(e) => deletePatient(e, p)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground inline" />
+                      </td>
                     </tr>
                   );
                 })
               )}
             </tbody>
           </table>
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t p-3 text-sm">
+          <Button size="sm" variant="outline" disabled={loading || page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
+          <span>Page {page}</span>
+          <Button size="sm" variant="outline" disabled={loading || results.length <= 10} onClick={() => setPage(page + 1)}>Next</Button>
         </div>
       </Card>
     </div>

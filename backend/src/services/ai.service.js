@@ -57,6 +57,7 @@ async function chatComplete(prompt, { temperature = 0.4 } = {}) {
       "Content-Type": "application/json",
       Authorization: `Bearer ${env.aiApiKey}`,
     },
+    signal: AbortSignal.timeout(8000), // never leave the doctor waiting
     body: JSON.stringify({
       model: env.aiModel,
       messages: [{ role: "user", content: prompt }],
@@ -81,10 +82,11 @@ function formatHistoryForPrompt(consultations) {
   return consultations
     .map((c) => {
       const items = (c.prescriptions ?? []).flatMap((p) => p.items ?? []);
-      const meds = items.map((i) => [i.medicine, i.dosage].filter(Boolean).join(" ")).join(", ");
+      const meds = items.map((i) => [i.medicine, i.dosage, i.frequency, i.duration].filter(Boolean).join(" ")).join(", ");
       return [
         `Date: ${new Date(c.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}`,
         `Diagnosis and symptoms: ${[...new Set([c.disease, c.cause, c.symptoms].filter(Boolean))].join("; ") || "not recorded"}`,
+        `Condition: ${c.condition || "not recorded"}`,
         `Prescription: ${meds || "none"}`,
         `Notes: ${c.additionalNote || "none"}`,
       ].join("\n");
@@ -146,9 +148,21 @@ ${history}
 Write a short, date-wise recap in plain text (no markdown symbols like ** or ##, use simple "-" bullets), most recent visit first. For each visit show the date, disease/diagnosis, and prescription given, in minimal words. After the visit list, add exactly these two closing lines:
 Last treatment: <one short line summarising the most recent treatment>
 Overview: <one short line on the overall pattern across visits, e.g. recurring issue, improving, new complaint>
-Keep the ENTIRE response under 150 words. No disclaimers, no preamble — just the recap.`;
+Mention recurring symptoms and any follow-up notes. Keep the ENTIRE response under 150 words. No disclaimers, no preamble — just the recap.`;
   const summary = await cachedSummary(prompt, patient.name, 0.3);
   return { isNew: false, summary };
 }
 
-module.exports = { analysePrescription, generatePatientSummary };
+// If the AI is slow or down, show the facts from the records instead of an error.
+async function summaryWithFallback(input) {
+  try {
+    return await generatePatientSummary(input);
+  } catch (err) {
+    console.error("AI summary failed:", err.message);
+    const past = input.consultations || [];
+    const text = past.length ? formatHistoryForPrompt(past) : `Intake: ${input.patient.description || "not provided"}`;
+    return { isNew: !past.length, fallback: true, summary: `AI is unavailable. From the records:\n\n${text}` };
+  }
+}
+
+module.exports = { analysePrescription, generatePatientSummary: summaryWithFallback };

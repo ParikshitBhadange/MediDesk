@@ -1,3 +1,4 @@
+const { normalizeName, normalizePhone, phoneVariants, samePerson } = require("../utils/normalize");
 const { prisma } = require("../config/db");
 const { ApiError } = require("../utils/ApiError");
 const { getDayRange } = require("../utils/dateRange");
@@ -40,8 +41,8 @@ const { withLock } = require("../utils/lock");
 const inFlight = new Map();
 
 function createPatient(data, createdById) {
-  const phone = (data.contact || "").replace(/\D/g, "").slice(-10);
-  const name = data.name.trim().replace(/\s+/g, " ").toLowerCase();
+  const phone = normalizePhone(data.contact);
+  const name = normalizeName(data.name).toLowerCase();
   const same = JSON.stringify([phone, name, data, createdById]);
 
   if (!inFlight.has(same)) {
@@ -58,18 +59,18 @@ function createPatient(data, createdById) {
 
 
 async function saveRegistration(data, createdById) {
-  const name = data.name.trim().replace(/\s+/g, " ");
-  const contact = (data.contact || "").replace(/\D/g, "").slice(-10);
+  const name = normalizeName(data.name);
+  const contact = normalizePhone(data.contact);
   if (contact.length !== 10) throw new ApiError(400, "A 10-digit phone number is required");
 
-  const matches = await prisma.patient.findMany({ where: { contact: { endsWith: contact.slice(-4) } }, orderBy: { createdAt: "asc" } });
-  const existing = matches.find(
-    (p) => (p.contact || "").replace(/\D/g, "").slice(-10) === contact && p.name.trim().replace(/\s+/g, " ").toLowerCase() === name.toLowerCase(),
-  );
+  const matches = await prisma.patient.findMany({ where: { contact: { in: phoneVariants(contact) } }, orderBy: { createdAt: "asc" } });
+  const existing = matches.find((p) => samePerson(p.name, name));
   if (existing) {
     return prisma.patient.update({
       where: { id: existing.id },
       data: {
+        name,
+        contact,
         description: data.description || existing.description,
         conditionLevel: data.conditionLevel,
         doctorId: data.doctorId || null,
@@ -98,6 +99,9 @@ async function saveRegistration(data, createdById) {
 async function updatePatient(id, data) {
   const patient = await prisma.patient.findUnique({ where: { id } });
   if (!patient) throw new ApiError(404, "Patient not found");
+
+  if (data.name) data.name = normalizeName(data.name);
+  if (data.contact) data.contact = normalizePhone(data.contact) || data.contact;
 
   return prisma.patient.update({
     where: { id },

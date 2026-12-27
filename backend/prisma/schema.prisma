@@ -90,7 +90,7 @@ model Patient {
 
   @@map("patients")
 
-  @@index([contact])
+  @@index([contact, name])
   @@index([doctorId, createdAt])
   @@index([doctorId, queuedAt])
 }
@@ -113,6 +113,7 @@ model Consultation {
   meetings      Meeting[]
   prescriptions Prescription[]
 
+  @@index([patientId, doctorId, createdAt])
   @@map("consultations")
 }
 

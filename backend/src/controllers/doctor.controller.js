@@ -40,7 +40,7 @@ const previousConsultations = asyncHandler(async (req, res) => {
 });
 
 const searchPatients = asyncHandler(async (req, res) => {
-  const data = await doctorService.searchMyPatients(req.user.id, req.query.query, req.user.role);
+  const data = await doctorService.searchMyPatients(req.user.id, req.query.query, req.user.role, req.query.page);
   ok(res, data);
 });
 
@@ -79,9 +79,9 @@ const analyse = asyncHandler(async (req, res) => {
 // past visits for returning ones.
 const aiSummary = asyncHandler(async (req, res) => {
   const patient = await doctorService.getPatientForDoctor(req.params.patientId, req.user.id, req.user.role);
-  const consultations = await doctorService.getPreviousConsultations(req.params.patientId, req.user.id, req.user.role);
-  const result = await aiService.generatePatientSummary({ patient, consultations });
-  ok(res, result);
+  const revisit = await doctorService.getRevisitSummary(patient.id, req.user.id);
+  // First visit with this doctor: keep the intake summary
+  ok(res, revisit ?? (await aiService.generatePatientSummary({ patient, consultations: [] })));
 });
 
 module.exports = {

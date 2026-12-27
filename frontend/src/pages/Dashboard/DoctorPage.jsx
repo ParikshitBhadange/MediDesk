@@ -95,7 +95,7 @@ export default function DoctorPage() {
     return () => {
       stale = true;
     };
-  }, [current?.id]);
+  }, [current?.id, current?.createdAt]);
 
   // Auto-runs the moment a patient's name comes up in the queue: a quick
   // "first impression" for a new patient, or a date-wise recap of past
@@ -120,7 +120,7 @@ export default function DoctorPage() {
     return () => {
       cancelled = true;
     };
-  }, [current?.id]);
+  }, [current?.id, current?.createdAt]);
 
   useEffect(() => {
     if (!consultation) return;
