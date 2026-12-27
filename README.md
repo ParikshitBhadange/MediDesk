@@ -78,81 +78,28 @@ Outpatient departments lose time to paper registers, the same patient being regi
 
 ## 🏗 Architecture
 
-```mermaid
-flowchart LR
-    U([Reception / Doctor / Admin]) --> F["React + Vite<br/>Vercel"]
-    F -->|"REST + JWT"| M
-    subgraph API["Express API on Render"]
-        M["Middleware<br/>auth · role · ownership · Zod"] --> C[Controllers] --> S[Services]
-    end
-    S -->|Prisma| D[("MySQL / TiDB")]
-    S -->|"OpenAI-compatible"| AI["AI provider"]
-    S -->|HTTPS| B["Brevo email"]
-    API -.->|"Server-Sent Events"| F
-
-    classDef client fill:#dbeafe,stroke:#2563eb,color:#0f172a
-    classDef server fill:#ccfbf1,stroke:#0f766e,color:#0f172a
-    classDef store fill:#fef3c7,stroke:#d97706,color:#0f172a
-    class U,F client
-    class M,C,S server
-    class D,AI,B store
-```
+![System architecture](docs/images/architecture.svg)
 
 ### One patient visit
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant R as Receptionist
-    participant A as API
-    participant DB as Database
-    participant D as Doctor
-    R->>A: POST /api/patients
-    A->>A: Normalise name and phone, take lock
-    A->>DB: Find matching patient, then create or update
-    R->>A: PATCH /api/patients/:id/queue
-    A->>DB: Set queuedAt
-    A-->>D: "change" event
-    D->>A: GET /api/doctor/queue
-    D->>A: Save consultation and prescription
-```
+![One patient visit](docs/images/patient-visit.png)
 
 ## 🗄️ Database design
 
-Eight Prisma models with versioned migrations. Main relationships:
+Eight Prisma models with versioned migrations.
 
-```mermaid
-erDiagram
-    USER |o--o{ PATIENT : "assigned doctor"
-    USER |o--o{ CONSULTATION : writes
-    USER |o--o{ AUDIT_LOG : performs
-    PATIENT ||--o{ CONSULTATION : has
-    PATIENT ||--o{ FEE : pays
-    PATIENT ||--o{ MEETING : books
-    CONSULTATION ||--o{ PRESCRIPTION : produces
-    PRESCRIPTION ||--o{ PRESCRIPTION_ITEM : contains
+| Table | Main columns | Relationships |
+|---|---|---|
+| 👤 `User` | name, email, password hash, role | Doctor of patients and consultations |
+| 🧑 `Patient` | name, contact, conditionLevel, queuedAt, seenAt | Assigned to one doctor |
+| 🩺 `Consultation` | disease, symptoms, condition, notes | Belongs to a patient and a doctor |
+| 💊 `Prescription` | notes, createdAt | Belongs to a consultation |
+| 📝 `PrescriptionItem` | sequence, medicine, dosage, frequency, duration | Belongs to a prescription |
+| 💳 `Fee` | amount, method (cash, card, QR) | Belongs to a patient |
+| 📅 `Meeting` | title, scheduledAt, status | Belongs to a patient and a doctor |
+| 📜 `AuditLog` | action, entity, entityId, details | Records which user acted |
 
-    PATIENT {
-        string id PK
-        string name
-        string contact
-        enum conditionLevel
-        datetime queuedAt
-        datetime seenAt
-    }
-    CONSULTATION {
-        string id PK
-        string patientId FK
-        string doctorId FK
-        text disease
-    }
-    PRESCRIPTION_ITEM {
-        string id PK
-        string prescriptionId FK
-        int sequence
-        string medicine
-    }
-```
+### Indexes
 
 | Index | Serves |
 |---|---|
@@ -176,9 +123,19 @@ erDiagram
 | Authentication | JWT, bcrypt password hashing |
 | Authorization | Role checks (`role.js`) and record ownership (`ownership.js`): doctors reach patients assigned to or consulted by them |
 | Input | Zod schemas on the main auth, patient and consultation writes |
-| Abuse control | Rate limits on auth and OTP routes (HTTP 429) |
+| Abuse control | Rate limiting on auth and OTP routes (details below) |
 | Password reset | Hashed one-time code, 10 minute expiry, 5 attempts |
 | Headers | Helmet |
+
+### 🚦 Rate limiting
+
+Built with `express-rate-limit`, counted per IP. Requests over the limit get HTTP 429.
+
+| Routes | Limit per 15 minutes |
+|---|---|
+| All `/api/auth` routes | 50 |
+| `/api/auth/forgot-password` | 5 |
+| `/api/auth/verify-otp` | 20 |
 
 ## 🧪 Testing and benchmarks
 
@@ -215,12 +172,6 @@ The skipped test is the opt-in rate limit check.
 > The `POST` test sends one identical body, so concurrent requests are merged into a single database write. It measures duplicate-click handling, not 20 different registrations.
 
 Raw logs: [`docs/final-results/`](docs/final-results/). These are local measurements, not production capacity.
-
-### Build and dependency audit
-
-`vite build` transforms 2,033 modules in 9.07 s with a separate chunk per dashboard.
-
-The last `npm audit` reported **21 backend** (2 critical) and **20 frontend** (3 critical) advisories. They include runtime packages such as `axios`, `zod` and `compression`, not only development tools. `xlsx` has no fix on npm; the app uses it only to write exports. Updating and retesting is pending.
 
 ## 📂 Project structure
 
@@ -266,7 +217,7 @@ cd MediDesk
 Create `backend/.env`:
 
 ```env
-DATABASE_URL="mysql://USER:PASSWORD@HOST:3306/medidesk"
+DATABASE_URL="mysql://USER:PASSWORD@HOST:3306/medidesk?sslaccept=strict&connect_timeout=30&pool_timeout=30&connection_limit=30"
 JWT_SECRET="replace-with-a-long-random-string"
 JWT_EXPIRES_IN="7d"
 CLIENT_ORIGIN="http://localhost:5173"
@@ -290,6 +241,17 @@ npx prisma migrate deploy
 npm run seed
 npm run dev            # http://localhost:5000
 ```
+
+#### Database connection settings
+
+| Parameter | Effect |
+|---|---|
+| `connection_limit=30` | Allows up to 30 pooled connections, so more queries run at once |
+| `pool_timeout=30` | A query waits up to 30 s for a free connection |
+| `connect_timeout=30` | Allows up to 30 s to open a connection |
+| `sslaccept=strict` | Uses TLS and rejects invalid certificates |
+
+For a local MySQL server without TLS, remove `sslaccept=strict`.
 
 ### Frontend
 
@@ -380,14 +342,7 @@ If a medical store (pharmacy) is connected to the clinic:
 - **📦 Availability at a glance.** Each option shows whether it is in stock (✅ Available / ❌ Not available).
 - **🔁 Alternatives.** If a medicine is unavailable, the doctor can pick and suggest another one. The system never substitutes on its own; the doctor decides.
 
-```mermaid
-flowchart LR
-    A["Doctor types<br/>medicine name"] --> B["Dropdown of<br/>pharmacy products"]
-    B --> C{In stock?}
-    C -->|Yes| D["Add to prescription"]
-    C -->|No| E["Doctor chooses<br/>an alternative"]
-    E --> D
-```
+![Pharmacy flow](docs/images/pharmacy-flow.svg)
 
 ## 📄 License
 
