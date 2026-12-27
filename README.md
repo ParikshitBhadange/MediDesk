@@ -274,8 +274,6 @@ npm run dev            # http://localhost:5173
 
 Set `VITE_API_BASE_URL` to change the API address.
 
-**Local demo accounts** (password `Password123!`): `admin@medidesk.com`, `doctor@medidesk.com`, `reception@medidesk.com`
-
 ### 🐳 Docker Compose
 
 Create `backend/.env` first. Compose starts the API and frontend, **not a database**.
