@@ -22,7 +22,8 @@
   <a href="#️-database-design">Database</a> ·
   <a href="#-testing-and-benchmarks">Benchmarks</a> ·
   <a href="#-getting-started">Setup</a> ·
-  <a href="#-api-reference">API</a>
+  <a href="#-api-reference">API</a> ·
+  <a href="#-future-goals-pharmacy-integration">Future goals</a>
 </p>
 
 > [!IMPORTANT]
@@ -368,6 +369,25 @@ All routes start with `/api`. Health, signup, login and password reset are publi
 - [ ] Locks and live updates are in memory, so only one API instance is supported
 - [ ] Wider test coverage, run in CI
 - [ ] Dependency updates and a non-root Docker image
+
+## 🔮 Future goals: pharmacy integration
+
+> **Planned, not built yet.**
+
+If a medical store (pharmacy) is connected to the clinic:
+
+- **💊 Medicine dropdown.** As the doctor types a medicine name, matching products from the pharmacy's stock appear.
+- **📦 Availability at a glance.** Each option shows whether it is in stock (✅ Available / ❌ Not available).
+- **🔁 Alternatives.** If a medicine is unavailable, the doctor can pick and suggest another one. The system never substitutes on its own; the doctor decides.
+
+```mermaid
+flowchart LR
+    A["Doctor types<br/>medicine name"] --> B["Dropdown of<br/>pharmacy products"]
+    B --> C{In stock?}
+    C -->|Yes| D["Add to prescription"]
+    C -->|No| E["Doctor chooses<br/>an alternative"]
+    E --> D
+```
 
 ## 📄 License
 
