@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api, apiErrorMessage } from "@/lib/api";
-import { shareOnWhatsApp, exportToPDF, exportConsultationReportPDF } from "@/lib/export";
+import { exportToPDF, exportConsultationReportPDF } from "@/lib/export";
 import { useLive } from "@/lib/useLive";
 import { useAuth } from "@/context/AuthContext";
 import ReportViewModal from "@/components/ReportViewModal";
@@ -223,14 +223,6 @@ export default function DoctorPage() {
     );
   }
 
-  function shareWA() {
-    if (!current) return;
-    const text =
-      `Prescription for ${current.name}\n${disease ? `Dx: ${disease}\n` : ""}` +
-      prescriptions.map((p) => `${p.sequence}. ${p.medicine} — ${p.dosage ?? ""} ${p.frequency ?? ""} ${p.duration ? `× ${p.duration}` : ""}`).join("\n");
-    shareOnWhatsApp(text, current.contact ?? undefined);
-  }
-
   function generateReport() {
     if (!current) return;
     exportToPDF(`Doctor Report — ${current.name}`, ["Field", "Value"], [
@@ -321,7 +313,7 @@ export default function DoctorPage() {
             <h3 className="font-medium text-sm">Prescription</h3>
             <div className="flex gap-1">
               <Button size="icon" variant="ghost" onClick={printPrescription} title="Print"><Printer className="h-4 w-4" /></Button>
-              <Button size="icon" variant="ghost" onClick={shareWA} title="Share WhatsApp"><Share2 className="h-4 w-4" /></Button>
+              <Button size="icon" variant="ghost" onClick={() => current && setSharing(true)} title="Share prescription"><Share2 className="h-4 w-4" /></Button>
             </div>
           </div>
           <ol className="space-y-2 text-sm">

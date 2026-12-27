@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { api, apiErrorMessage } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -136,46 +135,51 @@ function download(file) {
 export default function ShareInstructionsModal({ onClose, ...data }) {
   const [lang, setLang] = useState("en");
   const [text, setText] = useState(() => buildMessage("en", data));
-  const [number, setNumber] = useState(data.patient.contact || "");
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [file, setFile] = useState(null);
   const doctor = data.doctorName.replace(/^dr\.?\s*/i, "");
-  const hasNumber = number.replace(/\D/g, "").length >= 10;
 
   function pick(next) {
     setLang(next);
     setText(buildMessage(next, data));
   }
 
-  // The server sends the PDF straight into this number's WhatsApp chat.
-  async function sendPdf() {
-    setBusy(true);
-    try {
-      await api.post("/doctor/whatsapp-pdf", await makePdf(text, doctor), {
-        params: { patientId: data.patient.id, to: number },
-        headers: { "Content-Type": "application/pdf" },
-      });
-      toast.success("PDF handed to WhatsApp for delivery");
-      onClose();
-    } catch (err) {
-      setFailed(true);
-      toast.error(apiErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
+  // Rebuild when medicines finish saving, so the PDF never misses one.
+  const itemsKey = JSON.stringify(data.items.map((p) => [p.medicine, p.dosage, p.frequency, p.duration, p.instructions]));
+  useEffect(() => {
+    setText(buildMessage(lang, data));
+  }, [itemsKey]);
 
-  async function downloadPdf() {
+  // The PDF is made in advance: browsers only allow sharing straight after a click.
+  useEffect(() => {
+    let stale = false;
+    setFile(null);
+    const timer = setTimeout(() => {
+      makePdf(text, doctor)
+        .then((pdf) => !stale && setFile(pdf))
+        .catch(() => toast.error("Could not create the PDF"));
+    }, 300);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [text, doctor]);
+
+  async function sharePdf() {
+    const fallback = () => {
+      download(file);
+      toast.info("Sharing is not available here, so the PDF was downloaded");
+    };
+    if (!navigator.canShare?.({ files: [file] })) return fallback();
     try {
-      download(await makePdf(text, doctor));
-    } catch {
-      toast.error("Could not create the PDF");
+      await navigator.share({ files: [file] });
+    } catch (err) {
+      if (err.name !== "AbortError") fallback(); // AbortError means the doctor cancelled
     }
   }
 
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-      <div className="bg-background rounded-lg shadow-lg w-full max-w-lg p-5 space-y-3">
+      <div role="dialog" aria-label="Share prescription" className="bg-background rounded-lg shadow-lg w-full max-w-lg max-h-full overflow-y-auto p-5 space-y-3">
         <h2 className="text-center font-semibold">{HOSPITAL}</h2>
         <div className="flex gap-2">
           {Object.entries(LANG).map(([key, v]) => (
@@ -184,11 +188,10 @@ export default function ShareInstructionsModal({ onClose, ...data }) {
         </div>
         <Textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} />
         <p className="text-right text-sm font-medium">Dr. {doctor}</p>
-        <input className="w-full border rounded-md px-3 py-2 text-sm bg-background" value={number} onChange={(e) => setNumber(e.target.value)} placeholder="WhatsApp number" aria-label="WhatsApp number" />
         <div className="flex justify-end flex-wrap gap-2">
           <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>
-          {(!hasNumber || failed) && <Button variant="outline" size="sm" onClick={downloadPdf}>Download PDF</Button>}
-          {hasNumber && <Button size="sm" disabled={busy} onClick={sendPdf}>{busy ? "Sending…" : "Send PDF on WhatsApp"}</Button>}
+          <Button variant="outline" size="sm" disabled={!file} onClick={() => download(file)}>Download PDF</Button>
+          <Button size="sm" disabled={!file} onClick={sharePdf}>Share</Button>
         </div>
       </div>
     </div>
