@@ -76,6 +76,17 @@ Outpatient departments lose time to paper registers, the same patient being regi
 ![Admin screen](docs/images/admin.png)
 </details>
 
+## 🔑 Demo credentials
+
+Seeded accounts for **local and demo use** after running `npm run seed`:
+
+| Role | Email | Password | What to test |
+| :--- | :--- | :--- | :--- |
+| 🩺 **Doctor** | `doctor@medidesk.com` | `Password123!` | Live patient queue, consultations, prescriptions, AI summaries, and PDF/Excel exports |
+| 📋 **Receptionist** | `reception@medidesk.com` | `Password123!` | Patient registration, revisit detection, fee collection, and queuing patients for a doctor |
+
+> **Note:** Public signup is closed by default, and the `Admin` credentials are excluded from public documentation.
+
 ## 🏗 Architecture
 
 ![System architecture](docs/images/architecture.svg)
