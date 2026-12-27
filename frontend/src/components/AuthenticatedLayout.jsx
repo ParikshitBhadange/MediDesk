@@ -20,7 +20,6 @@ export default function AuthenticatedLayout() {
   // "Search patients" in particular must always be reachable, since its
   // whole purpose is looking up patients OUTSIDE today's queue.
   const navItems = [
-    { to: "/dashboard", label: "Overview", icon: LayoutDashboard, show: true },
     { to: "/receptionist", label: "Reception", icon: Users, show: user.role === "RECEPTIONIST" },
     { to: "/doctor", label: "Doctor", icon: Stethoscope, show: user.role === "DOCTOR" },
     { to: "/doctor/search", label: "Search patients", icon: Search, show: user.role === "DOCTOR" },
