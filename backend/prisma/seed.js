@@ -5,11 +5,17 @@ const prisma = new PrismaClient();
 
 async function main() {
   const password = await hashPassword("Password123!");
+  const adminPassword = await hashPassword("Admin777");
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@medidesk.com" },
-    update: {},
-    create: { name: "System Admin", email: "admin@medidesk.com", password, role: "ADMIN" },
+    update: { password: adminPassword },
+    create: {
+      name: "System Admin",
+      email: "admin@medidesk.com",
+      password: adminPassword,
+      role: "ADMIN",
+    },
   });
 
   const doctor = await prisma.user.upsert({
@@ -27,12 +33,22 @@ async function main() {
   const receptionist = await prisma.user.upsert({
     where: { email: "reception@medidesk.com" },
     update: {},
-    create: { name: "Front Desk", email: "reception@medidesk.com", password, role: "RECEPTIONIST" },
+    create: {
+      name: "Front Desk",
+      email: "reception@medidesk.com",
+      password,
+      role: "RECEPTIONIST",
+    },
   });
 
-  console.log("Seeded users:", { admin: admin.email, doctor: doctor.email, receptionist: receptionist.email });
-  console.log("Default password for all seeded accounts: Password123!");
+  console.log("Seeded users:", {
+    admin: admin.email,
+    doctor: doctor.email,
+    receptionist: receptionist.email,
+  });
+  console.log("Default password for doctor & receptionist: Password123!");
 }
+
 
 main()
   .catch((e) => {
